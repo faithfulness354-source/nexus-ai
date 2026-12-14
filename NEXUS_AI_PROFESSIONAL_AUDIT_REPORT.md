@@ -1184,4 +1184,12 @@ A PowerShell helper is in-repo at `scripts/save-audit-report-to-documents.ps1`. 
 
 ---
 
+
+## Appendix — Agent activity log
+### 2026-12-14 18:40 UTC — Production down: Supabase NXDOMAIN + fail-fast healers
+- **Commit:** `f126466`
+- **Files:** nextjs_space/lib/db-ping.ts, ensure-*-*.ts, supabase/env.ts, api/health, api/characters, docs/PRODUCTION_RECOVERY.md
+- **Build / deploy:** pass (`npm run build`) → pushed → Vercel retrigger
+- **Summary:** Live DB host tlzfucupzqtihszptunx.supabase.co is NXDOMAIN; healers timed out into empty 500s → added db ping skip + env URL preference; full restore still needs Supabase project recovery + Vercel env update.
+
 *End of report.*
