@@ -1,8 +1,19 @@
-/** Live Supabase project. The phone and the site sync here, not to a local database. */
+/**
+ * Prefer env so a deleted/rotated Supabase project can be fixed from Vercel
+ * without a code redeploy of a hardcoded hostname.
+ * Legacy fallback kept only so older Android builds that omit the public URL
+ * still resolve the historical project ref.
+ */
 export const LIVE_SUPABASE_URL = 'https://tlzfucupzqtihszptunx.supabase.co';
 
 export function supabaseUrl(): string {
-  return LIVE_SUPABASE_URL;
+  const fromEnv = (
+    process.env.NEXT_PUBLIC_SUPABASE_URL
+    || process.env.SUPABASE_URL
+    || process.env.EXPO_PUBLIC_SUPABASE_URL
+    || ''
+  ).trim();
+  return fromEnv || LIVE_SUPABASE_URL;
 }
 
 export function supabaseAnonKey(): string {

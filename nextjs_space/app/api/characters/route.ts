@@ -121,7 +121,11 @@ function catalogHeaders(count: number, degraded?: boolean, detail?: string): Hea
   };
   if (degraded) {
     headers['X-Nexus-Characters-Degraded'] = '1';
-    if (detail) headers['X-Nexus-Characters-Error'] = detail.slice(0, 180);
+    if (detail) {
+      // Header values must be single-line / ASCII-safe; Prisma dumps break Headers.append.
+      const safe = detail.replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7E]/g, '').slice(0, 160);
+      if (safe) headers['X-Nexus-Characters-Error'] = safe;
+    }
   }
   return headers;
 }

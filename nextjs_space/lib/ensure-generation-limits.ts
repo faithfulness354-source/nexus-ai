@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@/lib/db';
+import { pingDatabase } from '@/lib/db-ping';
 
 /**
  * Additive tables for reroll counters + per-user cooldowns.
@@ -38,7 +39,13 @@ async function ensureOnce(): Promise<void> {
 
 export async function ensureGenerationLimitTables(): Promise<void> {
   if (!ensured) {
-    ensured = ensureOnce().catch((err) => {
+    ensured = (async () => {
+      if (!(await pingDatabase())) {
+        console.warn('[ensure-generation-limits] skipped — database unreachable');
+        return;
+      }
+      await ensureOnce();
+    })().catch((err) => {
       ensured = null;
       throw err;
     });

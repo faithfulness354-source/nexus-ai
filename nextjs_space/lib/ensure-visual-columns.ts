@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@/lib/db';
+import { isDatabaseUnavailableError, pingDatabase } from '@/lib/db-ping';
 
 /**
  * Production DBs that predate the VLM upgrade are missing these nullable columns.
@@ -94,7 +95,13 @@ async function ensureOnce(): Promise<void> {
 /** Heal VLM columns. Never throws — callers can always proceed to query/retry. */
 export async function ensureVisualColumns(): Promise<void> {
   if (!ensured) {
-    ensured = ensureOnce()
+    ensured = (async () => {
+      if (!(await pingDatabase())) {
+        console.warn('[ensure-visual-columns] skipped — database unreachable');
+        return;
+      }
+      await ensureOnce();
+    })()
       .catch((err) => {
         ensured = null;
         console.warn(
@@ -133,6 +140,10 @@ export async function withVisualColumnRetry<T>(
   try {
     return await run();
   } catch (err) {
+    if (isDatabaseUnavailableError(err)) {
+      console.warn(`[${label}] database unavailable:`, err instanceof Error ? err.message.slice(0, 180) : err);
+      return fallback;
+    }
     if (!isMissingSchemaError(err)) throw err;
     console.warn(`[${label}] missing column/table — re-healing and retrying`);
     ensured = null;

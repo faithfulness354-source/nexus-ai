@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@/lib/db';
+import { pingDatabase } from '@/lib/db-ping';
 
 /**
  * Idempotent SQL helpers for atomic daily credit consume/refund on nexus."User".
@@ -106,7 +107,13 @@ async function ensureOnce(): Promise<void> {
 
 export async function ensureCreditRpcs(): Promise<void> {
   if (!ensured) {
-    ensured = ensureOnce().catch((err) => {
+    ensured = (async () => {
+      if (!(await pingDatabase())) {
+        console.warn('[ensure-credit-rpc] skipped — database unreachable');
+        return;
+      }
+      await ensureOnce();
+    })().catch((err) => {
       ensured = null;
       throw err;
     });
