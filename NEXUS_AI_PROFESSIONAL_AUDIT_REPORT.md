@@ -1192,4 +1192,10 @@ A PowerShell helper is in-repo at `scripts/save-audit-report-to-documents.ps1`. 
 - **Build / deploy:** pass (`npm run build`) → pushed → Vercel retrigger
 - **Summary:** Live DB host tlzfucupzqtihszptunx.supabase.co is NXDOMAIN; healers timed out into empty 500s → added db ping skip + env URL preference; full restore still needs Supabase project recovery + Vercel env update.
 
+### 2026-12-14 18:50 UTC — Supabase keep-alive + health timeout harden
+- **Commit:** `f8c0fcf`
+- **Files:** nextjs_space/app/api/keep-alive/route.ts, lib/keep-alive.ts, api/health, lib/health.ts, proxy.ts, vercel.json, .env.example, docs/PRODUCTION_RECOVERY.md
+- **Build / deploy:** pass (`npm run build`) → pushed → Vercel retrigger
+- **Summary:** Added /api/keep-alive (4s AbortSignal, optional CRON_SECRET, no-store) + daily Hobby cron; health fails fast on DB wake failure.
+
 *End of report.*
