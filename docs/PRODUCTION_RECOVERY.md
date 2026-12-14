@@ -57,3 +57,4 @@ npm run dev
 
 - Schema healers (`ensure-visual-columns`, credit RPCs, generation limits) **ping the DB first** and skip when unreachable so Vercel does not empty-500 on TCP timeouts.
 - `NEXT_PUBLIC_SUPABASE_URL` is preferred over the hardcoded legacy hostname in `lib/supabase/env.ts`.
+- `/api/keep-alive` + Vercel Cron (`0 8 * * *`) wake Supabase with a 4s-capped `characters` read. Set `CRON_SECRET` in Vercel; external monitors can use `?secret=...` every 6 hours.

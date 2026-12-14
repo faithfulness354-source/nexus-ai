@@ -40,8 +40,12 @@ async function exists(file: string): Promise<boolean> {
 async function checkDatabase(): Promise<CheckResult> {
   const started = Date.now();
   try {
-    await prisma.$queryRaw`SELECT 1`;
-    return { ok: true, detail: 'Database responded.', ms: Date.now() - started };
+    const { pingKeepAlive } = await import('@/lib/keep-alive');
+    const wake = await pingKeepAlive(4000);
+    if (!wake.ok) {
+      return { ok: false, detail: wake.error, ms: wake.latencyMs };
+    }
+    return { ok: true, detail: `Database responded via ${wake.via}.`, ms: wake.latencyMs };
   } catch (error) {
     return { ok: false, detail: error instanceof Error ? error.message : 'Database ping failed.', ms: Date.now() - started };
   }

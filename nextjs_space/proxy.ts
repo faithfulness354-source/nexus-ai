@@ -9,6 +9,7 @@ const OPEN_API = [
   '/api/signup',
   '/api/live',
   '/api/health',
+  '/api/keep-alive',
   '/api/account/magic-link',
   '/api/account/forgot-password',
   '/api/account/reset-password',
@@ -62,7 +63,7 @@ export async function proxy(request: NextRequest) {
   // Public Discover/catalog GETs must never hard-fail in middleware if auth/DB blips.
   const publicCatalogGet =
     request.method === 'GET'
-    && (path === '/api/characters' || path === '/api/health' || path === '/api/live');
+    && (path === '/api/characters' || path === '/api/health' || path === '/api/keep-alive' || path === '/api/live');
   if (!open && !publicCatalogGet && request.method !== 'OPTIONS') {
     let id: string | undefined;
     try {
