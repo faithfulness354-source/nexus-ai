@@ -6,6 +6,7 @@ import { streamAnthropic } from './anthropic';
 import { streamGemini } from './gemini';
 import { streamOpenRouter } from './openrouter';
 import { streamNovelAI } from './novelai';
+import type { ContentBlock } from './openrouter-cache';
 
 export interface StreamOptions {
   messages: LLMMessage[];
@@ -16,6 +17,10 @@ export interface StreamOptions {
   forbiddenWords?: string[];
   images?: ProviderImage[];
   userName?: string;
+  /** Cacheable system blocks for OpenRouter prompt caching (static prefix + dynamic tail). */
+  systemBlocks?: ContentBlock[];
+  /** Sticky-routing key for OpenRouter; keeps a conversation on one provider cache. */
+  sessionId?: string;
 }
 
 function outboundModel(provider: string, model: string): string {
@@ -29,7 +34,7 @@ function outboundModel(provider: string, model: string): string {
 }
 
 export function createLLMStream(opts: StreamOptions): ReadableStream {
-  const { provider, config, messages, model, settings, forbiddenWords, images, userName } = opts;
+  const { provider, config, messages, model, settings, forbiddenWords, images, userName, systemBlocks, sessionId } = opts;
   const apiKey = config?.apiKey ?? '';
   const savedBaseUrl = config?.baseUrl?.trim() ?? '';
   const baseUrl = savedBaseUrl || (normalizeProvider(provider) === 'CUSTOM'
@@ -48,6 +53,8 @@ export function createLLMStream(opts: StreamOptions): ReadableStream {
     presencePenalty: settings?.presencePenalty ?? 0,
     images,
     userName,
+    systemBlocks,
+    sessionId,
   };
 
   let stream: ReadableStream;

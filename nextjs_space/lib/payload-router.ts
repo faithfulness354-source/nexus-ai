@@ -291,6 +291,52 @@ export function buildTieredSystemPrompt(parts: {
   return { prompt: sections.join('\n\n'), definitionTokens: definitions.tokens };
 }
 
+/**
+ * Cache-friendly system prompt: the byte-stable prefix (authority directive, character card, length
+ * rules) is returned separately from the per-turn tail (persona, world, lore, summary, live status).
+ * The prefix carries the OpenRouter `cache_control` breakpoint so repeated turns hit the provider
+ * prompt cache; the tail stays outside it because it changes every turn.
+ * The 800-token definition budget is shared across character + persona + world + lore, unchanged.
+ */
+export function buildCacheableSystemPrompt(parts: {
+  world?: string | null;
+  persona?: string | null;
+  character?: string | null;
+  lore?: string | null;
+  context?: string | null;
+}): { staticPrefix: string; dynamicTail: string; prompt: string; definitionTokens: number } {
+  const character = stripExampleDialogue(parts.character);
+  const persona = dedupePersonaDescription(stripExampleDialogue(parts.persona), character);
+  const world = (parts.world ?? '').trim();
+  const lore = stripExampleDialogue(parts.lore);
+
+  let budget = DEFINITION_TOKEN_CAP;
+  // The character card is the cached anchor: pack it first so its bytes stay identical across turns.
+  const characterPacked = packDefinition('[CHARACTER DEFINITION]', character, budget);
+  budget -= characterPacked.used;
+
+  const tailSections: string[] = [];
+  for (const [label, body] of [
+    ['[USER PERSONA]', persona],
+    ['', world],
+    ['[LORE]', lore],
+  ] as const) {
+    const packed = packDefinition(label, body, budget);
+    if (!packed.text) continue;
+    tailSections.push(packed.text);
+    budget -= packed.used;
+  }
+
+  const staticPrefix = [PRIMARY_SYSTEM_DIRECTIVE, characterPacked.text, LENGTH_RULE, PROSE_DIRECTIVE]
+    .filter(Boolean).join('\n\n');
+  const dynamicTail = [tailSections.join('\n\n'), (parts.context ?? '').trim()]
+    .filter(Boolean).join('\n\n');
+  const definitionTokens = estimateTokens(
+    [characterPacked.text, tailSections.join('\n\n')].filter(Boolean).join('\n\n'),
+  );
+  return { staticPrefix, dynamicTail, prompt: [staticPrefix, dynamicTail].filter(Boolean).join('\n\n'), definitionTokens };
+}
+
 /** Example dialogue is only useful before the scene has its own turns. */
 export function includeExampleDialogue(messageCount: number): boolean {
   return messageCount < 4;

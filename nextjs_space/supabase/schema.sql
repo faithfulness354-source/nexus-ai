@@ -42,6 +42,8 @@ create table if not exists public.chats (
   title text not null default 'New Chat',
   model text not null default 'llama-3-erato-v1',
   provider text not null default 'NOVELAI',
+  conversation_summary text not null default '',
+  conversation_summary_up_to integer not null default 0,
   updated_at timestamptz not null default now()
 );
 

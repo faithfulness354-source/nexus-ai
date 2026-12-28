@@ -1,6 +1,7 @@
 import 'server-only';
 import { LLMMessage } from '../types';
-import { openAIChatBody, resolveOpenRouterModel, type ProviderImage } from './messages';
+import { resolveOpenRouterModel, type ProviderImage } from './messages';
+import { openRouterChatBody, type ContentBlock } from './openrouter-cache';
 
 interface Params {
   messages: LLMMessage[];
@@ -13,6 +14,10 @@ interface Params {
   frequencyPenalty: number;
   presencePenalty: number;
   images?: ProviderImage[];
+  /** Cacheable system blocks with `cache_control` breakpoints (static prefix cached, dynamic tail not). */
+  systemBlocks?: ContentBlock[];
+  /** Stable per-conversation key so OpenRouter sticks to the same provider cache. */
+  sessionId?: string;
 }
 
 export function streamOpenRouter(params: Params): ReadableStream {
@@ -28,8 +33,15 @@ export function streamOpenRouter(params: Params): ReadableStream {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${params.apiKey}`,
             'HTTP-Referer': 'https://nexus-roleplay.app',
+            ...(params.sessionId ? { 'x-session-id': params.sessionId } : {}),
           },
-          body: JSON.stringify(openAIChatBody({ ...params, model: resolveOpenRouterModel(params.model), images: params.images })),
+          body: JSON.stringify(openRouterChatBody({
+            ...params,
+            model: resolveOpenRouterModel(params.model),
+            images: params.images,
+            sessionId: params.sessionId,
+            systemBlocks: params.systemBlocks,
+          })),
         });
 
         if (!res.ok) {

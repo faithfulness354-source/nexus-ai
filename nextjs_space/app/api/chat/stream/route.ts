@@ -44,10 +44,16 @@ import { characterGreeting } from '@/lib/greeting';
 import { stripPromptLeak } from '@/lib/prompt-leak';
 import { logEvent } from '@/lib/logger';
 import { syncMessageToCloud } from '@/lib/supabase/sync';
+import { loadConversationSummary } from '@/lib/supabase/conversation-summary';
+import { refreshConversationSummary } from '@/lib/chat/rolling-summary';
+import {
+  LIVE_WINDOW_MESSAGES, CONDITIONAL_WINDOW, guardWindowText, hasPersonaTrigger,
+  windowForModel, reportTokenSavings,
+} from '@/lib/chat/token-optimizer';
+import { cacheableSystemBlocks, openRouterSessionId } from '@/lib/llm/openrouter-cache';
 import {
   payloadPolicy, minify, fullCharacterPrompt, trackedMeters, progressionStatus, parseMeterValues, assembleTierPayload,
-  OUTPUT_FLOOR_TOKENS, OUTPUT_CEILING_TOKENS, buildTieredSystemPrompt,
-  summaryPrompt, extractiveSummary, truncateTokens, SUMMARY_BATCH, SUMMARY_TOKEN_LIMIT,
+  OUTPUT_FLOOR_TOKENS, OUTPUT_CEILING_TOKENS, buildCacheableSystemPrompt,
 } from '@/lib/payload-router';
 import { commitWorldTurn, loadWorldPrompt } from '@/lib/world/engine';
 
@@ -298,8 +304,11 @@ export async function POST(request: NextRequest) {
       }),
     ];
     const contextParts: string[] = [];
-    // Facts from turns that slid out of the 10-message window, so established canon is never lost.
-    if (session.memorySummary?.trim()) contextParts.push(`Story so far (canon): ${minify(session.memorySummary)}`);
+    // Rolling summary: Supabase `conversation_summary` is the source of truth for long sessions
+    // (mirrored to ChatSession.memorySummary). Only the last 12 turns are sent verbatim below.
+    const conversationSummary = await loadConversationSummary(sessionId, viewer.user);
+    const priorSummary = conversationSummary.summary;
+    if (priorSummary) contextParts.push(`Story so far (canon): ${minify(priorSummary)}`);
     const priorCount = storedMessages.length;
     const openingTurn = priorCount <= 1;
     const lastMessageAt = storedMessages.at(-1)?.createdAt;
@@ -350,15 +359,19 @@ export async function POST(request: NextRequest) {
     ];
     const injectFullVisual = recentTurnsMentionAttireOrNpc(recentTexts) || openingTurn || personaRefresh;
 
+    // Conditional context guard: heavy persona/lore only loads when a trigger hits the last 4 turns.
+    const guardWindow = guardWindowText(storedMessages, content, CONDITIONAL_WINDOW);
+    const personaHeavy = injectFullVisual || hasPersonaTrigger(guardWindow);
+
     const personaParts: string[] = [];
     if (persona) {
       if (useVlmTurn) {
         // Live image is attached; keep a short text cue so NovelAI fallbacks still know identity.
         personaParts.push(compilePerceivedAppearance(persona, { preferAnchor: true }));
       } else {
-        const cached = personaAppearanceInjection(persona, injectFullVisual ? 'full' : 'anchor');
+        const cached = personaAppearanceInjection(persona, personaHeavy ? 'full' : 'anchor');
         if (cached) personaParts.push(cached);
-        else personaParts.push(compilePerceivedAppearance(persona, { preferAnchor: !injectFullVisual }));
+        else personaParts.push(compilePerceivedAppearance(persona, { preferAnchor: !personaHeavy }));
       }
       const notes = formatPersona(persona);
       personaParts.push([
@@ -381,8 +394,9 @@ export async function POST(request: NextRequest) {
       (b.scope === 'CHARACTER' && unpackList(b.characterIds).includes(session.characterId)) ||
       (b.scope === 'PERSONA' && !!persona && unpackList(b.personaIds).includes(persona.id)));
     let loreText = '';
+    // Heavy lorebook entries are keyword-scanned against the last 4 turns only, not the whole thread.
     if (books.length) {
-      const recent = [...storedMessages.slice(-50).map((m) => m.content), content];
+      const recent = [...windowForModel(storedMessages, CONDITIONAL_WINDOW).map((m) => m.content), content];
       const lore = selectLore(books.flatMap((b) => b.entries.map((entry) => ({
         title: entry.title,
         keys: unpackList(entry.keys),
@@ -415,7 +429,7 @@ export async function POST(request: NextRequest) {
     } catch (worldErr) {
       console.error('[world] context failed:', worldErr);
     }
-    const builtPrompt = buildTieredSystemPrompt({
+    const builtPrompt = buildCacheableSystemPrompt({
       world: worldBlock,
       persona: fill(personaParts),
       character: fill(characterParts),
@@ -443,13 +457,37 @@ export async function POST(request: NextRequest) {
     const historyWithUser = isRegenerate
       ? historyForModel
       : [...historyForModel, { role: 'user', content: messageContent(content) }];
-    const payload = assembleTierPayload(systemPrompt, historyWithUser, policy);
+    // Sliding window: send the system prompt, summary, and only the last 12 turns verbatim.
+    const windowedHistory = windowForModel(historyWithUser, LIVE_WINDOW_MESSAGES);
+    const payload = assembleTierPayload(systemPrompt, windowedHistory, policy);
     const contextMessages = payload.messages.filter((message) => message.role === 'system' || message.content.trim());
     const turnUsage = resolveChatContext(
       contextMessages.filter((message) => message.role !== 'system'),
       definitionTokens,
     );
     const inputTokens = turnUsage.sent_tokens;
+
+    // Raw vs. optimized input tokens, so the savings are verifiable in the server log.
+    const rawPromptTokens =
+      estimateTokens(builtPrompt.staticPrefix) + estimateTokens(builtPrompt.dynamicTail) +
+      historyForModel.reduce((sum, message) => sum + estimateTokens(message.content), 0);
+    const loreEntryCount = books.reduce((sum, book) => sum + book.entries.length, 0);
+    const loreKeptCount = loreText ? loreText.split('\n\n').filter(Boolean).length : 0;
+    reportTokenSavings({
+      sessionId,
+      rawTokens: rawPromptTokens,
+      optimizedTokens: inputTokens,
+      rawMessages: historyForModel.length,
+      optimizedMessages: windowedHistory.length,
+      loreRaw: loreEntryCount,
+      loreKept: loreKeptCount,
+      summaryTokens: estimateTokens(priorSummary),
+      personaHeavy,
+    });
+
+    // Cacheable OpenRouter system blocks: static prefix carries the breakpoint, dynamic tail does not.
+    const cacheSessionId = openRouterSessionId(sessionId);
+    const systemBlocks = cacheableSystemBlocks(builtPrompt.staticPrefix, builtPrompt.dynamicTail);
 
     // Persist the resolved provider/model so the session stays in sync.
     // One-off VLM turns must not overwrite the session's fast text model.
@@ -491,6 +529,8 @@ export async function POST(request: NextRequest) {
       forbiddenWords: wordList(genSettings?.forbiddenWords),
       images: personaImages,
       userName,
+      systemBlocks,
+      sessionId: cacheSessionId,
       });
     } catch (e) {
       releaseSlot();
@@ -538,12 +578,19 @@ export async function POST(request: NextRequest) {
                 baseUrl: providerConfig.baseUrl,
               });
 
-              // Rolling memory: fold messages that fell out of the raw window into the session summary.
-              if (policy.memorySummary) {
-                const finished = [...allMessages, { role: 'assistant', content: finalResponse }];
-                void updateRollingSummary(sessionId, finished, session.memorySummary ?? '', session.memorySummaryUpTo ?? 0,
-                  policy.historyTurns * 2, { provider, model: useModel, config: providerConfig }, charName, userName);
-              }
+              // Rolling memory: fold turns that fell out of the 12-message window into
+              // `conversation_summary` (Supabase source of truth), then save it back.
+              const finished = [...allMessages, { role: 'assistant', content: finalResponse }];
+              void refreshConversationSummary({
+                sessionId,
+                owner: viewer.user,
+                messages: finished,
+                previous: priorSummary,
+                upTo: conversationSummary.upTo,
+                windowSize: LIVE_WINDOW_MESSAGES,
+                charName,
+                userName,
+              });
 
               // Progression tracker: Heat (0–5) + custom meters, carried over when the reply omits a value.
               if (policy.statusTracking) try {
@@ -636,49 +683,5 @@ export async function POST(request: NextRequest) {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });
-  }
-}
-
-/** Folds messages that left the raw High-Output window into ChatSession.memorySummary (batched, best-effort). */
-async function updateRollingSummary(
-  sessionId: string,
-  messages: Array<{ role: string; content: string }>,
-  previous: string,
-  upTo: number,
-  windowSize: number,
-  target: { provider: string; model: string; config: any },
-  charName: string,
-  userName: string,
-) {
-  try {
-    const olderCount = messages.length - windowSize;
-    if (olderCount - upTo < SUMMARY_BATCH) return;
-    const batch = messages.slice(upTo, olderCount);
-    let summary = '';
-    try {
-      const reader = createLLMStream({
-        messages: summaryPrompt(previous, batch, charName, userName),
-        model: target.model,
-        provider: target.provider,
-        config: target.config,
-        settings: { temperature: 0.3, topP: 0.9, maxTokens: SUMMARY_TOKEN_LIMIT },
-      }).getReader();
-      const decoder = new TextDecoder();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        summary += decoder.decode(value, { stream: true });
-      }
-    } catch (err) {
-      console.error('[memory] summary call failed:', err);
-    }
-    summary = summary.trim();
-    if (!summary || summary.startsWith('[Error')) summary = extractiveSummary(previous, batch);
-    await prisma.chatSession.update({
-      where: { id: sessionId },
-      data: { memorySummary: truncateTokens(summary, SUMMARY_TOKEN_LIMIT), memorySummaryUpTo: olderCount },
-    });
-  } catch (err) {
-    console.error('[memory] rolling summary update failed:', err);
   }
 }
