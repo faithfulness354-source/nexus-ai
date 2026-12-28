@@ -11,7 +11,10 @@
     "watchdog:dry": "tsx --require dotenv/config src/scripts/nexus-healthcheck.ts --dry-run",
     "watchdog:json": "tsx --require dotenv/config src/scripts/nexus-healthcheck.ts --json",
     "watchdog:sms-test": "tsx --require dotenv/config src/scripts/nexus-healthcheck.ts --sms-test",
-    "watchdog:baseline": "tsx --require dotenv/config src/scripts/nexus-healthcheck.ts --update-baseline --dry-run"
+    "watchdog:baseline": "tsx --require dotenv/config src/scripts/nexus-healthcheck.ts --update-baseline --dry-run",
+    "seed:official": "tsx --require dotenv/config scripts/seed-nexus-official-cards.ts",
+    "seed:official:check": "tsx --require dotenv/config scripts/seed-nexus-official-cards.ts --check",
+    "seed:official:test-portraits": "tsx --require dotenv/config scripts/seed-nexus-official-cards.ts --test-portraits"
   },
   "prisma": {
     "seed": "tsx --require dotenv/config scripts/safe-seed.ts"

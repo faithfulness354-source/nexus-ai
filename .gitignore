@@ -20,7 +20,10 @@ logs/
 **/data/watchdog-sms-cooldown.json
 **/data/watchdog-baseline.json
 **/data/watchdog-heal-log.jsonl
+**/data/official-seed-progress.json
 watchdog-escalation.md
+.nextjs_space/.env.vercel.pull
+nextjs_space/.env.vercel.pull
 
 # Ignore Cursor local state, but keep shared project rules in git.
 .cursor/*
