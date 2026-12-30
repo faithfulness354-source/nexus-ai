@@ -29,6 +29,8 @@ resolves as **NXDOMAIN** (project deleted or DNS removed). Prisma/`DATABASE_URL`
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service role (server only) |
 | `NEXTAUTH_SECRET` / `AUTH_SECRET` | Existing auth secret |
+| `RESEND_API_KEY` | Resend API key for password reset codes (server only). See [PASSWORD_RESET.md](PASSWORD_RESET.md) |
+| `RESET_FROM_EMAIL` | Sender on a Resend-verified domain, e.g. `Nexus AI <no-reply@yourdomain.com>` |
 | `NEXT_PUBLIC_SITE_URL` | `https://nexus-ai-navy-xi.vercel.app` |
 | `NEXT_PUBLIC_SUBSCRIBESTAR_PROFILE_URL` | Billing profile URL |
 | `NOVELAI_API_KEY` / `OPENROUTER_API_KEY` / `FAL_KEY` | As previously configured |
