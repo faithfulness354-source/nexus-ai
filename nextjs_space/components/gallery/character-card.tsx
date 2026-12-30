@@ -71,19 +71,19 @@ export function CharacterCard({ id, name, title, summary, scenario, creator, tag
       {glitch && <BoxGlitchLayers />}
       <Link href={`/characters/${id}`} className="absolute inset-0 z-10 touch-manipulation" aria-label={`View ${name}`} />
 
-      {/* Square frame matches typical 1024² card art; CardCoverImage adapts tall/wide fits. */}
-      <div className="relative aspect-square w-full shrink-0 rounded-t-2xl bg-secondary">
+      {/* The cover keeps its natural aspect ratio; only the empty placeholder is square. */}
+      <div className="relative w-full shrink-0 rounded-t-2xl">
         {cover ? (
           <CardCoverImage
+            natural
             src={cover}
             alt={`${name} card image`}
             imgKey={`${raw}-${version}`}
             blurPx={coverBlur}
-            className="absolute inset-0 h-full w-full"
             onError={() => setImageError(true)}
           />
         ) : (
-          <div className="absolute inset-0 rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
+          <div className="aspect-square rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
         )}
         {!cover && <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-t from-card via-card/15 to-transparent" />}
         <span

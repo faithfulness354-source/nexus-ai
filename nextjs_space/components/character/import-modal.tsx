@@ -173,9 +173,9 @@ export function ImportModal({ open, onClose, onImported }: ImportModalProps) {
         {phase === 'done' && report ? (
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-3">
-              <div className={`relative h-16 w-16 shrink-0 bg-muted ${report.avatar ? 'rounded-lg' : 'rounded-full'}`}>
+              <div className={`relative shrink-0 ${report.avatar ? 'max-w-24 rounded-lg' : 'h-16 w-16 rounded-full bg-muted'}`}>
                 {report.avatar ? (
-                  <CardCoverImage src={report.avatar} alt={`${report.name} avatar`} className="absolute inset-0 h-full w-full" />
+                  <CardCoverImage natural src={report.avatar} alt={`${report.name} avatar`} className="w-auto max-h-24" />
                 ) : (
                   <ImageIcon className="absolute inset-0 m-auto h-6 w-6 text-muted-foreground" />
                 )}

@@ -59,15 +59,15 @@ export function GalleryEditor({ value, onChange, characterName, onUseAsAvatar }:
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 items-start sm:grid-cols-3 gap-3">
         {value.map((g, i) => (
           <div key={g.id} className="min-w-0 rounded-xl bg-background ring-1 ring-border">
-            <div className="relative aspect-square rounded-t-xl bg-muted">
-              <CardCoverImage src={g.url} alt={g.label || `${characterName} reference ${i + 1}`} className="absolute inset-0 h-full w-full" />
+            <div className="relative rounded-t-xl">
+              <CardCoverImage natural src={g.url} alt={g.label || `${characterName} reference ${i + 1}`} />
               {i === 0 && (
                 <span className="absolute left-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">Primary</span>
               )}
-              <div className="absolute right-1.5 top-1.5 flex flex-col gap-1">
+              <div className="absolute right-1.5 top-1.5 flex gap-1">
                 {i !== 0 && (
                   <button type="button" title="Make primary reference" aria-label="Make primary reference" onClick={() => makePrimary(g.id)} className="rounded-md bg-black/60 p-1.5 text-white hover:bg-black/80">
                     <Star className="h-3.5 w-3.5" />

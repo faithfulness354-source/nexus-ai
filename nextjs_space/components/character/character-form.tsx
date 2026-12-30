@@ -636,15 +636,17 @@ export function CharacterForm({ initialData, characterId, mode }: CharacterFormP
                   id="main-card-image"
                   type="button"
                   onClick={() => avatarInput.current?.click()}
-                  className="group relative flex h-44 w-44 shrink-0 items-center justify-center rounded-xl bg-secondary ring-1 ring-white/10"
+                  className={`group relative flex shrink-0 items-center justify-center rounded-xl ring-1 ring-white/10 ${form.avatar ? 'max-w-[min(16rem,100%)]' : 'h-44 w-44 bg-secondary'}`}
                   aria-label="Upload main card image"
                 >
                   {form.avatar ? (
                     <CardCoverImage
+                      natural
+                      loading="eager"
                       src={mediaVersionUrl(form.avatar)}
                       alt=""
                       imgKey={form.avatar}
-                      className="absolute inset-0 h-full w-full"
+                      className="w-auto max-h-72"
                     />
                   ) : (
                     <ImageIcon className="h-8 w-8 text-muted-foreground" />
@@ -658,19 +660,20 @@ export function CharacterForm({ initialData, characterId, mode }: CharacterFormP
                     </span>
                   )}
                 </button>
-                <div className="min-w-0 flex-1 space-y-2">
+                <div className="min-w-[min(220px,100%)] flex-1 space-y-2">
                   <p className="text-xs font-semibold text-foreground">Live card preview</p>
                   <div className="w-full max-w-[220px] rounded-2xl bg-card shadow-lg shadow-black/30 ring-1 ring-white/5">
-                    <div className="relative aspect-square rounded-t-2xl bg-secondary">
+                    <div className="relative rounded-t-2xl">
                       {form.avatar ? (
                         <CardCoverImage
+                          natural
+                          loading="eager"
                           src={mediaVersionUrl(form.avatar)}
                           alt={`${form.name || 'Character'} card preview`}
                           imgKey={`preview-${form.avatar}`}
-                          className="absolute inset-0 h-full w-full"
                         />
                       ) : (
-                        <div className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40">
+                        <div className="flex aspect-square items-center justify-center rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40">
                           <ImageIcon className="h-8 w-8 text-muted-foreground" />
                         </div>
                       )}
@@ -687,7 +690,7 @@ export function CharacterForm({ initialData, characterId, mode }: CharacterFormP
                   <p className="text-[11px] text-muted-foreground">
                     {avatarUploading
                       ? 'Resizing and uploading…'
-                      : 'Images are auto-resized (max 1200px, under 2MB) and fit inside the square card without cropping.'}
+                      : 'Images are auto-resized (max 1200px, under 2MB) and shown in full at their original aspect ratio.'}
                   </p>
                 </div>
               </div>

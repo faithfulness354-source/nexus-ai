@@ -17,6 +17,12 @@ interface CardCoverImageProps {
    * image, such as `max-h-[28rem]`. Without it the image fills a frame of fixed size.
    */
   naturalClassName?: string;
+  /**
+   * Render only the image at its natural aspect ratio, with no frame or backdrop.
+   * `className` then applies to the image itself and defaults to full width.
+   * Cap the width on the parent, because globals.css forces `max-width: 100%` on these images.
+   */
+  natural?: boolean;
   loading?: 'lazy' | 'eager';
   /** Extra classes for the decorative backdrop, such as a drift animation. */
   backdropClassName?: string;
@@ -28,6 +34,7 @@ interface CardCoverImageProps {
  * - foreground uses object-contain so the whole image stays visible at any aspect ratio
  * Only the backdrop layer clips, so no ancestor of the foreground image hides overflow.
  * `isolate` keeps both layers beneath badges and controls placed over the frame.
+ * Cards and editors pass `natural` so the layout follows the image's own shape.
  */
 export function CardCoverImage({
   src,
@@ -37,17 +44,45 @@ export function CardCoverImage({
   imgKey,
   onError,
   naturalClassName,
+  natural = false,
   loading = 'lazy',
   backdropClassName,
 }: CardCoverImageProps) {
   const imgRef = useRef<HTMLImageElement>(null);
   const [loadedSrc, setLoadedSrc] = useState('');
+  const [failedSrc, setFailedSrc] = useState('');
 
   // An image served from cache can finish before hydration attaches onLoad.
   useEffect(() => {
     const img = imgRef.current;
     if (img?.complete && img.naturalWidth > 0) setLoadedSrc(src);
-  }, [src, imgKey]);
+    else if (img?.complete && natural) setFailedSrc(src);
+  }, [src, imgKey, natural]);
+
+  if (natural) {
+    const loaded = loadedSrc === src;
+    return (
+      <img
+        ref={imgRef}
+        key={imgKey || src}
+        data-fit-image=""
+        src={src}
+        alt={alt}
+        loading={loading}
+        decoding="async"
+        className={cn(
+          'block h-auto w-full max-w-full rounded-[inherit] object-contain',
+          // Hold some space until the image arrives, or for good if it cannot load.
+          !loaded && 'min-h-24 min-w-24',
+          failedSrc === src && !loaded && 'bg-secondary',
+          className,
+        )}
+        style={blurPx > 0 ? { filter: `blur(${blurPx}px)` } : undefined}
+        onLoad={() => setLoadedSrc(src)}
+        onError={() => { setFailedSrc(src); onError?.(); }}
+      />
+    );
+  }
 
   return (
     <span

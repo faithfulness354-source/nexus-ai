@@ -34,20 +34,19 @@ export function ImageField({ value, onChange, shape = 'circle', label, className
   }
 
   return (
-    <div className={cn('relative group', shape === 'circle' ? 'h-24 w-24 shrink-0' : value ? 'w-full' : 'w-full aspect-[3/1]', className)}>
+    <div className={cn('relative group', value ? cn('w-fit shrink-0 self-start', shape === 'circle' ? 'max-w-40' : 'max-w-full') : shape === 'circle' ? 'h-24 w-24 shrink-0' : 'w-full aspect-[3/1]', className)}>
       <button
         type="button"
         aria-label={label}
         onClick={() => input.current?.click()}
         className={cn(
-          'relative h-full w-full bg-secondary ring-1 ring-white/10 hover:ring-primary/60 transition flex items-center justify-center',
+          'relative max-w-full ring-1 ring-white/10 hover:ring-primary/60 transition flex items-center justify-center',
+          !value && 'h-full w-full bg-secondary',
           shape === 'circle' && !value ? 'rounded-full' : 'rounded-xl'
         )}
       >
-        {value && shape === 'circle' ? (
-          <CardCoverImage src={value} alt={label} className="absolute inset-0 h-full w-full" />
-        ) : value ? (
-          <CardCoverImage src={value} alt={label} className="min-h-32 w-full" naturalClassName="max-h-80" />
+        {value ? (
+          <CardCoverImage natural src={value} alt={label} className={cn('w-auto', shape === 'circle' ? 'max-h-40' : 'max-h-96')} />
         ) : <ImagePlus className="h-6 w-6 text-muted-foreground" />}
         <span className="absolute inset-0 rounded-[inherit] bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs font-medium text-white">
           {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : value ? 'Change' : 'Upload'}
