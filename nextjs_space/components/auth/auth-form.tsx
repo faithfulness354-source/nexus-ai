@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Wand2, KeyRound } from 'lucide-react';
 import { ResetPasswordInline } from '@/components/auth/reset-password-inline';
 import { safeCallback } from '@/lib/entry-gate';
+import { normalizeEmail } from '@/lib/recovery-shared';
 
 export function AuthForm({ mode, callbackUrl }: { mode: 'login' | 'signup'; callbackUrl?: string }) {
   const [name, setName] = useState('');
@@ -32,12 +33,12 @@ export function AuthForm({ mode, callbackUrl }: { mode: 'login' | 'signup'; call
         const res = await fetch('/api/signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, password, termsAccepted: true }),
+          body: JSON.stringify({ name, email: normalizeEmail(email), password, termsAccepted: true }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data?.error ?? 'Could not create account');
       }
-      const result = await signIn('credentials', { email, password, redirect: false });
+      const result = await signIn('credentials', { email: normalizeEmail(email), password, redirect: false });
       if (!result || result.error) throw new Error('Invalid email or password');
       if (mode === 'signup') toast.success('Welcome to NexusAI! You start on the Free plan.');
       // Full navigation so the session is picked up everywhere.

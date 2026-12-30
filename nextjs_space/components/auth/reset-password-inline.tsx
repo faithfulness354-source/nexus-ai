@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { authErrorMessage, postAuth } from '@/lib/auth-client';
+import { clientRecoveryOrigin, normalizeEmail } from '@/lib/recovery-shared';
+import { RecoveryLinkSent } from '@/components/auth/recovery-link';
 
 const post = (body: Record<string, string>) => postAuth('/api/account/quick-reset', body, 'Password reset failed');
 /** Inline "Reset Password" view of the Sign In form: email + new password + confirm, then the emailed code. */
@@ -23,7 +25,7 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
   const [error, setError] = useState('');
 
   async function sendCode() {
-    const data = await post({ step: 'request', email, callbackUrl: target });
+    const data = await post({ step: 'request', email: normalizeEmail(email), callbackUrl: target, origin: clientRecoveryOrigin() });
     if (data?.mode === 'link') {
       setLinkSent(true);
       return;
@@ -51,8 +53,8 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
         setLoading(false);
         return;
       }
-      const data = await post({ step: 'confirm', email, code, password });
-      const result = await signIn('credentials', { email: email.trim().toLowerCase(), password, redirect: false }).catch(() => null);
+      const data = await post({ step: 'confirm', email: normalizeEmail(email), code, password });
+      const result = await signIn('credentials', { email: normalizeEmail(email), password, redirect: false }).catch(() => null);
       if (!result || result.error) throw new Error(`Password updated, but sign-in failed${result?.error ? ` (${result.error})` : ''}. Please sign in manually.`);
       toast.success(data?.admin ? 'Password updated — welcome back, Creator Admin.' : 'Password updated — you are signed in.');
       window.location.href = target;
@@ -75,17 +77,11 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
 
   if (linkSent) {
     return (
-      <div className="space-y-4 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
-          <MailCheck className="h-6 w-6" />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          If an account exists for <span className="font-medium text-foreground">{email}</span>, we&apos;ve emailed a reset link. Open it to finish choosing your new password.
-        </p>
+      <RecoveryLinkSent email={email} callbackUrl={target} password={password}>
         <button type="button" onClick={onBack} className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" />Back to Sign In
         </button>
-      </div>
+      </RecoveryLinkSent>
     );
   }
 
@@ -96,7 +92,7 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
         <h2 className="text-base font-semibold">Reset Password</h2>
       </div>
       <p className="text-sm text-muted-foreground">
-        Choose a new password. Your old password is not needed — we&apos;ll email a one-time code to confirm it&apos;s you.
+        Choose a new password. Your old password is not needed — we&apos;ll email you to confirm it&apos;s you.
       </p>
       <div className="space-y-1.5">
         <Label htmlFor="reset-email">Email</Label>
@@ -131,7 +127,7 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
       )}
       {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
       <Button type="submit" className="w-full" loading={loading}>
-        {codeSent ? 'Reset Password & Sign In' : 'Send Reset Code'}
+        {codeSent ? 'Reset Password & Sign In' : 'Send Reset Email'}
       </Button>
       <button type="button" onClick={onBack} className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" />Back to Sign In

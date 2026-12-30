@@ -1,6 +1,20 @@
 import 'server-only';
-import { createHash } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
+import { prisma } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+
+/** Marks sessions minted here so they can never stand in for an emailed recovery link. */
+export const MINTED_SESSION_PREFIX = 'sbminted:';
+
+/** Reads claims from a token Supabase has already validated. */
+export function supabaseSessionClaims(token: string): { sessionId: string; amr: { method: string; timestamp: number }[] } {
+  try {
+    const claims = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'));
+    return { sessionId: String(claims.session_id ?? ''), amr: Array.isArray(claims.amr) ? claims.amr : [] };
+  } catch {
+    return { sessionId: '', amr: [] };
+  }
+}
 
 /** Stable cloud user id for a local account, so repeat syncs hit the same auth user. */
 export function cloudUserId(localUserId: string): string {
@@ -55,5 +69,15 @@ export async function mintCloudSession(email: string, localUserId: string): Prom
   }
   const session = verified.data.session;
   if (!session?.access_token || !session.refresh_token) return null;
+  const { sessionId } = supabaseSessionClaims(session.access_token);
+  if (!sessionId) return null;
+  await prisma.verificationToken.deleteMany({ where: { identifier: { startsWith: MINTED_SESSION_PREFIX }, expires: { lt: new Date() } } });
+  await prisma.verificationToken.create({
+    data: {
+      identifier: `${MINTED_SESSION_PREFIX}${sessionId}`,
+      token: randomBytes(32).toString('hex'),
+      expires: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+    },
+  });
   return { access_token: session.access_token, refresh_token: session.refresh_token };
 }

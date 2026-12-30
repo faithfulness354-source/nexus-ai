@@ -6,7 +6,8 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db';
 import { isWhitelistedEmail } from '@/lib/admin';
 import { hasAdminRole } from '@/lib/admin-role';
-import { consumeAuthToken } from '@/lib/auth-tokens';
+import { consumeAuthToken, normalizeEmail } from '@/lib/auth-tokens';
+import { findAccountByEmail } from '@/lib/account-recovery';
 
 function authLookupError(error: unknown): null {
   console.error('Auth database lookup failed', error instanceof Error ? error.message : '');
@@ -58,14 +59,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       credentials: { email: { label: 'Email', type: 'email' }, password: { label: 'Password', type: 'password' } },
       async authorize(credentials) {
-        const email = String(credentials?.email ?? '').trim().toLowerCase();
+        const email = normalizeEmail(credentials?.email);
         try {
           const password = String(credentials?.password ?? '');
           if (!email || !password) {
             console.error('[auth] sign-in rejected', { provider: 'credentials', reason: 'missing-credentials' });
             return null;
           }
-          const user = await prisma.user.findUnique({ where: { email } });
+          const account = await findAccountByEmail(email);
+          const user = account ? await prisma.user.findUnique({ where: { id: account.id } }) : null;
           if (!user?.password) {
             console.error('[auth] sign-in rejected', { provider: 'credentials', reason: 'unknown-account', whitelist: isWhitelistedEmail(email) });
             return null;
@@ -99,8 +101,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             return null;
           }
           const admin = isWhitelistedEmail(email);
+          const account = await findAccountByEmail(email);
           const user = await prisma.user.upsert({
-            where: { email },
+            where: { email: account?.email ?? email },
             update: { emailVerified: new Date(), ...(admin ? { role: 'CREATOR_ADMIN' as const, isWhitelisted: true } : {}) },
             create: { email, name: email.split('@')[0], emailVerified: new Date(), role: admin ? 'CREATOR_ADMIN' : 'USER', isWhitelisted: admin },
           });

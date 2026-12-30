@@ -2,6 +2,9 @@ import 'server-only';
 import crypto from 'crypto';
 import { prisma } from '@/lib/db';
 import { AuthFlowError } from '@/lib/auth-errors';
+import { PRODUCTION_ORIGIN, normalizeEmail, parseOrigin, publicOrigin } from '@/lib/recovery-shared';
+
+export { normalizeEmail };
 
 export type TokenPurpose = 'reset' | 'magic';
 
@@ -12,7 +15,7 @@ const identifierFor = (purpose: TokenPurpose, email: string) => `${purpose}:${em
 
 /** Creates a single-use token (only its hash is stored) and invalidates older ones for the same email. */
 export async function createAuthToken(purpose: TokenPurpose, email: string): Promise<string> {
-  const identifier = identifierFor(purpose, email);
+  const identifier = identifierFor(purpose, normalizeEmail(email));
   const raw = crypto.randomBytes(32).toString('base64url');
   await prisma.verificationToken.deleteMany({ where: { identifier } });
   await prisma.verificationToken.create({
@@ -29,7 +32,7 @@ export async function consumeAuthToken(purpose: TokenPurpose, raw: string): Prom
   const removed = await prisma.verificationToken.deleteMany({ where: { token: record.token } });
   if (removed.count === 0) return null;
   if (record.expires.getTime() < Date.now()) return null;
-  return record.identifier.slice(purpose.length + 1);
+  return normalizeEmail(record.identifier.slice(purpose.length + 1));
 }
 
 /** Checks a token without consuming it. */
@@ -43,9 +46,10 @@ export async function peekAuthToken(purpose: TokenPurpose, raw: string): Promise
 // hashed together with the email so a code only works for the address it was sent to.
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_TTL_MINUTES = 15;
-const codeHash = (email: string, code: string) => hash(`code:${email}:${code.trim().toUpperCase().replace(/[\s-]/g, '')}`);
+const codeHash = (email: string, code: string) => hash(`code:${normalizeEmail(email)}:${code.trim().toUpperCase().replace(/[\s-]/g, '')}`);
 
-export async function createResetCode(email: string): Promise<string> {
+export async function createResetCode(rawEmail: string): Promise<string> {
+  const email = normalizeEmail(rawEmail);
   const identifier = `code:${email}`;
   const bytes = crypto.randomBytes(8);
   const code = Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
@@ -57,7 +61,8 @@ export async function createResetCode(email: string): Promise<string> {
 }
 
 /** Single-use: returns true and deletes the code when it matches and hasn't expired. */
-export async function consumeResetCode(email: string, code: string): Promise<boolean> {
+export async function consumeResetCode(rawEmail: string, code: string): Promise<boolean> {
+  const email = normalizeEmail(rawEmail);
   if (!code || code.trim().length < 6) return false;
   const record = await prisma.verificationToken.findUnique({ where: { token: codeHash(email, code) } });
   if (!record || record.identifier !== `code:${email}`) return false;
@@ -66,65 +71,53 @@ export async function consumeResetCode(email: string, code: string): Promise<boo
   return record.expires.getTime() > Date.now();
 }
 
-const PRODUCTION_ORIGIN = 'https://nexus-ai-navy-xi.vercel.app';
-
-const isLocalHost = (host: string) => /^(localhost|127\.0\.0\.1|\[::1\]|10\.0\.2\.2)$/i.test(host) || host.endsWith('.local');
-
-function parseOrigin(raw: string | undefined): URL | null {
-  const value = (raw ?? '').trim();
-  if (!value) return null;
-  try {
-    const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
- * Origin used in emailed links. In production only configured or Vercel-owned hosts are
- * trusted, so a forged Host header or the Android WebView's localhost can't end up in an email.
+ * Origin used in emailed links: the request Origin, then NEXT_PUBLIC_SITE_URL, then the
+ * production domain. Production never returns a localhost origin. The Origin header is
+ * honored only for this deployment's own hosts, so a forged header can't redirect a link.
  */
-export function appOrigin(request: Request): string {
+export function appOrigin(request: Request, requested?: unknown): string {
   const h = request.headers;
+  const header = h.get('origin');
+  const asked = typeof requested === 'string' ? requested : '';
   const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').split(',')[0].trim();
-  const proto = (h.get('x-forwarded-proto') ?? '').split(',')[0].trim() || (host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https');
-  const fromRequest = host ? parseOrigin(`${proto}://${host}`) : parseOrigin(request.url);
 
-  const configured = [process.env.AUTH_URL, process.env.NEXTAUTH_URL, process.env.NEXT_PUBLIC_SITE_URL]
-    .map(parseOrigin)
-    .filter((u): u is URL => !!u);
-
-  if (process.env.NODE_ENV !== 'production') return fromRequest?.origin ?? configured[0]?.origin ?? 'http://localhost:3000';
-
-  const vercel = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL]
-    .map(parseOrigin)
-    .filter((u): u is URL => !!u);
-  const trusted = [...configured, ...vercel].filter((u) => u.protocol === 'https:' && !isLocalHost(u.hostname) && !u.hostname.endsWith('.example'));
-
-  if (!process.env.VERCEL && fromRequest && isLocalHost(fromRequest.hostname) && !trusted.length) return fromRequest.origin;
-  if (fromRequest && [...trusted.map((u) => u.host), new URL(PRODUCTION_ORIGIN).host].includes(fromRequest.host)) {
-    return `https://${fromRequest.host}`;
+  if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
+    const proto = (h.get('x-forwarded-proto') ?? '').split(',')[0].trim() || (/^(localhost|127\.)/.test(host) ? 'http' : 'https');
+    const local = parseOrigin(header) ?? (host ? parseOrigin(`${proto}://${host}`) : null) ?? parseOrigin(request.url);
+    return local?.origin ?? PRODUCTION_ORIGIN;
   }
-  return trusted[0]?.origin ?? PRODUCTION_ORIGIN;
+
+  const configured = [process.env.NEXT_PUBLIC_SITE_URL, process.env.AUTH_URL, process.env.NEXTAUTH_URL]
+    .map(publicOrigin).filter((o): o is string => !!o);
+  const vercel = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL]
+    .map(publicOrigin).filter((o): o is string => !!o);
+  const trusted = new Set([...configured, ...vercel, PRODUCTION_ORIGIN]);
+
+  for (const candidate of [header, asked, host ? `https://${host}` : '']) {
+    const origin = publicOrigin(candidate);
+    if (origin && trusted.has(origin)) return origin;
+  }
+  return configured[0] ?? PRODUCTION_ORIGIN;
 }
 
 export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 /** Drops tokens issued for an email that could not be delivered. */
 export async function discardAuthTokens(purpose: TokenPurpose | 'code', email: string): Promise<void> {
-  await prisma.verificationToken.deleteMany({ where: { identifier: `${purpose}:${email}` } }).catch(() => {});
+  await prisma.verificationToken.deleteMany({ where: { identifier: `${purpose}:${normalizeEmail(email)}` } }).catch(() => {});
 }
 
 const env = (...names: string[]) => names.map((n) => (process.env[n] ?? '').trim()).find(Boolean) ?? '';
 
 type EmailProvider = { name: 'resend' | 'sendgrid'; key: string; from: string };
 
+/** A dedicated provider is used only when both its key and sender are set. */
 export function emailProvider(): EmailProvider | null {
   const from = env('AUTH_EMAIL_FROM', 'EMAIL_FROM', 'RESEND_FROM');
+  if (!from) return null;
   const resend = env('RESEND_API_KEY', 'AUTH_RESEND_KEY');
-  // Resend's shared sender works without a verified domain, but only delivers to the Resend account owner.
-  if (resend) return { name: 'resend', key: resend, from: from || 'NexusAI <beth.t@example.com>' };
+  if (resend) return { name: 'resend', key: resend, from };
   const sendgrid = env('SENDGRID_API_KEY', 'AUTH_SENDGRID_KEY');
   if (sendgrid) return { name: 'sendgrid', key: sendgrid, from };
   return null;
@@ -135,34 +128,28 @@ export const devEmailPreview = () => process.env.NODE_ENV !== 'production' && !p
 
 export function emailNotConfigured(): AuthFlowError {
   return new AuthFlowError(
-    'Account recovery email is not set up on this server. The site owner needs to set RESEND_API_KEY and AUTH_EMAIL_FROM.',
+    'Supabase email is unavailable on this server: NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are both missing.',
     'EMAIL_NOT_CONFIGURED',
     503,
   );
 }
 
-/** Call before looking up the account, so a missing provider answers the same for every email. */
 export function assertEmailConfigured(): void {
-  const provider = emailProvider();
-  if (!provider) {
-    if (devEmailPreview()) return;
-    throw emailNotConfigured();
-  }
-  if (!provider.from) {
-    throw new AuthFlowError('Account recovery email is missing its sender address. The site owner needs to set AUTH_EMAIL_FROM.', 'EMAIL_FROM_MISSING', 503);
-  }
+  if (!emailProvider() && !devEmailPreview()) throw emailNotConfigured();
 }
 
 function providerFailure(provider: EmailProvider, status: number, detail: string): AuthFlowError {
   console.error(`[email] ${provider.name} rejected the message (${status}): ${detail}`);
-  if (status === 401 || (status === 403 && /api key/i.test(detail))) {
-    return new AuthFlowError('The email provider rejected this server\'s API key. The site owner needs to check it.', 'EMAIL_KEY_REJECTED', 502);
-  }
-  if (status === 429) return new AuthFlowError('Too many emails were sent recently. Wait a minute and try again.', 'EMAIL_RATE_LIMITED', 429);
-  if (status === 403 || status === 422 || status === 400) {
-    return new AuthFlowError(`The email provider refused to send this message (${status}). The site owner needs to check AUTH_EMAIL_FROM and the verified sending domain.`, 'EMAIL_REJECTED', 502);
-  }
-  return new AuthFlowError(`The email provider is unavailable right now (${status}). Try again shortly.`, 'EMAIL_PROVIDER_DOWN', 502);
+  let message = '';
+  try {
+    const body = JSON.parse(detail);
+    message = String(body?.message ?? body?.errors?.[0]?.message ?? '');
+  } catch { /* non-JSON body stays in the logs */ }
+  return new AuthFlowError(
+    `Email provider error (${status})${message ? `: ${message.slice(0, 300)}` : '.'}`,
+    status === 429 ? 'EMAIL_RATE_LIMITED' : 'EMAIL_REJECTED',
+    status === 429 ? 429 : 502,
+  );
 }
 
 async function deliver(provider: EmailProvider, to: string, subject: string, html: string): Promise<void> {

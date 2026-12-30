@@ -6,6 +6,7 @@ import { AccessProvider } from '@/components/billing/access-provider';
 import { CloudSync } from '@/components/supabase/cloud-sync';
 import { MobileKeyboardInset } from '@/components/mobile-keyboard-inset';
 import { MediaRouteCleanup } from '@/components/media-route-cleanup';
+import { RecoveryRedirect } from '@/components/auth/recovery-link';
 
 const SESSION_PATH = '/api/auth/session';
 /** Collapses the mount burst from NextAuth's broadcast listener into one request. */
@@ -74,6 +75,7 @@ export function Providers({ children, session }: { children: React.ReactNode; se
         <CloudSync />
         <MobileKeyboardInset />
         <MediaRouteCleanup />
+        <RecoveryRedirect />
         {children}
       </AccessProvider>
     </SessionProvider>

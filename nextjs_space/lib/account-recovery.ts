@@ -5,11 +5,12 @@ import { isWhitelistedEmail } from '@/lib/admin';
 import { AuthFlowError } from '@/lib/auth-errors';
 import {
   appOrigin,
-  assertEmailConfigured,
   createAuthToken,
   devEmailPreview,
   discardAuthTokens,
+  emailNotConfigured,
   emailProvider,
+  normalizeEmail,
   sendAuthEmail,
   type TokenPurpose,
 } from '@/lib/auth-tokens';
@@ -17,19 +18,31 @@ import { sendSupabaseRecovery, supabaseRecoveryConfigured } from '@/lib/supabase
 
 export type RecoveryChannel = 'email' | 'supabase' | 'dev';
 
-/** Picks how recovery mail goes out, or throws a specific error when nothing is configured. */
+/** Dedicated provider when fully configured, otherwise Supabase's built-in mailer. */
 export function recoveryChannel(): RecoveryChannel {
-  if (emailProvider()) {
-    assertEmailConfigured();
-    return 'email';
-  }
+  if (emailProvider()) return 'email';
   if (devEmailPreview()) return 'dev';
   if (supabaseRecoveryConfigured()) return 'supabase';
-  assertEmailConfigured();
-  return 'email';
+  throw emailNotConfigured();
+}
+
+/** Finds an account regardless of how its email was capitalized. */
+export async function findAccountByEmail(raw: string): Promise<{ id: string; email: string } | null> {
+  const email = normalizeEmail(raw);
+  const select = { id: true, email: true } as const;
+  const exact = await prisma.user.findUnique({ where: { email }, select });
+  if (exact) return exact;
+  // Insensitive matching treats _ and % as wildcards, so confirm an exact match.
+  const candidates = await prisma.user.findMany({ where: { email: { equals: email, mode: 'insensitive' } }, select, take: 20 });
+  return candidates.find((c) => normalizeEmail(c.email) === email) ?? null;
 }
 
 type Mail = { subject: string; heading: string; intro: string; cta: string; expiresIn: string };
+
+/** What the form shows after a request, whether or not the account exists. */
+export function recoveryReply(channel: RecoveryChannel) {
+  return channel === 'supabase' ? { ok: true, mode: 'link' as const } : { ok: true };
+}
 
 /** Sends a reset or sign-in link over the chosen channel. */
 export async function sendRecoveryLink(opts: {
@@ -38,12 +51,14 @@ export async function sendRecoveryLink(opts: {
   email: string;
   userId: string | null;
   request: Request;
+  origin?: unknown;
   next?: string;
   mail: Mail;
 }): Promise<void> {
-  const { channel, purpose, email, request } = opts;
+  const { channel, purpose, request } = opts;
+  const email = normalizeEmail(opts.email);
   const next = opts.next ?? '/';
-  const origin = appOrigin(request);
+  const origin = appOrigin(request, opts.origin);
   if (channel === 'supabase') {
     await sendSupabaseRecovery({ purpose, email, localUserId: opts.userId, origin, next });
     return;
@@ -69,20 +84,22 @@ export const RESET_MAIL: Mail = {
 };
 
 /** Writes the new password. Whitelisted creator emails are re-promoted, and created if missing. */
-export async function setRecoveredPassword(email: string, passwordHash: string): Promise<{ admin: boolean }> {
+export async function setRecoveredPassword(rawEmail: string, passwordHash: string): Promise<{ admin: boolean }> {
+  const email = normalizeEmail(rawEmail);
   const admin = isWhitelistedEmail(email);
+  const account = await findAccountByEmail(email);
   const data = { password: passwordHash, emailVerified: new Date() };
   if (admin) {
     const adminData = { ...data, role: 'CREATOR_ADMIN' as const, isWhitelisted: true };
     await prisma.user.upsert({
-      where: { email },
+      where: { email: account?.email ?? email },
       update: adminData,
       create: { email, name: 'Creator', ...adminData },
       select: { id: true },
     });
     return { admin };
   }
-  const updated = await prisma.user.updateMany({ where: { email }, data });
+  const updated = account ? await prisma.user.updateMany({ where: { id: account.id }, data }) : { count: 0 };
   if (updated.count === 0) throw new AuthFlowError('That account no longer exists.', 'ACCOUNT_NOT_FOUND', 404);
   return { admin };
 }

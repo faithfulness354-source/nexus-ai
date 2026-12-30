@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { isPublicPage, safeCallback, withCallback } from '@/lib/entry-gate';
 import { appOrigin, assertEmailConfigured, emailProvider, sendAuthEmail } from '@/lib/auth-tokens';
 import { authErrorResponse } from '@/lib/auth-errors';
+import { normalizeEmail, parseRecoveryInput } from '@/lib/recovery-shared';
 
 /** Run: npx tsx --conditions=react-server lib/entry-gate.test.ts */
 
@@ -25,8 +26,19 @@ async function run() {
   assert.equal(appOrigin(req('localhost')), 'https://nexus-ai-navy-xi.vercel.app');
   env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
   assert.equal(appOrigin(req('localhost')), 'https://nexus-ai-navy-xi.vercel.app');
+  const withOrigin = (origin: string) => new Request('https://internal/', { headers: { origin } });
+  assert.equal(appOrigin(withOrigin('http://localhost:3000')), 'https://nexus-ai-navy-xi.vercel.app');
+  assert.equal(appOrigin(withOrigin('https://evil.test')), 'https://nexus-ai-navy-xi.vercel.app');
   env.NEXT_PUBLIC_SITE_URL = 'https://nexus.test/';
-  assert.equal(appOrigin(req('evil.test')), 'https://nexus.test');
+  assert.equal(appOrigin(withOrigin('https://evil.test')), 'https://nexus.test');
+  assert.equal(appOrigin(withOrigin('https://nexus-ai-navy-xi.vercel.app')), 'https://nexus-ai-navy-xi.vercel.app');
+
+  assert.equal(normalizeEmail('  Some.User@Example.COM '), 'some.user@example.com');
+  assert.deepEqual(parseRecoveryInput('https://x.supabase.co/auth/v1/verify?token=abc&type=recovery&redirect_to=http://localhost:3000'), { tokenHash: 'abc' });
+  assert.deepEqual(parseRecoveryInput('http://localhost:3000/#access_token=a.b.c&type=recovery'), { accessToken: 'a.b.c' });
+  assert.deepEqual(parseRecoveryInput('123456'), { otp: '123456' });
+  assert.deepEqual(parseRecoveryInput('http://localhost:3000/#error=access_denied&error_description=Expired'), { error: 'Expired' });
+  assert.deepEqual(parseRecoveryInput('nonsense'), {});
 
   assert.equal(emailProvider(), null);
   let caught: unknown;
@@ -37,11 +49,13 @@ async function run() {
   assert.equal((await authErrorResponse('test', 'x', { code: 'P1001' }).json()).code, 'DATABASE_UNAVAILABLE');
 
   env.RESEND_API_KEY = 'test-key';
+  assert.equal(emailProvider(), null, 'key without sender falls back to Supabase');
+  env.AUTH_EMAIL_FROM = 'Nexus <no-reply@nexus.test>';
   const mail = { to: 'a@b.test', subject: 's', heading: 'h', intro: 'i', cta: 'c', url: 'https://nexus.test', expiresIn: '1 hour' };
   globalThis.fetch = (async () => new Response('{}', { status: 200 })) as typeof fetch;
   assert.deepEqual(await sendAuthEmail(mail), { delivered: true });
-  globalThis.fetch = (async () => new Response('nope', { status: 401 })) as typeof fetch;
-  await assert.rejects(sendAuthEmail(mail), { code: 'EMAIL_KEY_REJECTED' });
+  globalThis.fetch = (async () => new Response('{"message":"API key is invalid"}', { status: 401 })) as typeof fetch;
+  await assert.rejects(sendAuthEmail(mail), { code: 'EMAIL_REJECTED', message: 'Email provider error (401): API key is invalid' });
 
   console.log('entry-gate.test.ts: OK');
 }
