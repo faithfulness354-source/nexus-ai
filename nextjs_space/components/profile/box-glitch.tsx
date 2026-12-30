@@ -17,7 +17,7 @@ export function BoxGlitchLayers() {
     <>
       <video autoPlay loop muted playsInline className="box-glitch-video pointer-events-none absolute inset-0 z-0 h-full w-full object-cover" src={src} />
       <div
-        className="box-glitch-shade pointer-events-none absolute inset-0 z-10 transition-opacity duration-150"
+        className="box-glitch-shade pointer-events-none absolute inset-0 rounded-[inherit] z-10 transition-opacity duration-150"
         style={{ backgroundColor: 'rgba(0, 0, 0, var(--glitch-overlay-opacity, 0.5))' }}
       />
     </>

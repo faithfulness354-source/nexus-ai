@@ -949,7 +949,7 @@ export function ChatView({ characterId }: ChatViewProps) {
   if (loading) {
     return (
       <div className="flex flex-col h-full w-full">
-        <AppHeader left={<Skeleton className="h-8 w-40" />} />
+        <AppHeader left={<Skeleton className="h-8 w-40 max-w-full" />} />
         <div className="flex-1 w-full max-w-3xl mx-auto p-4 space-y-4">
           <Skeleton className="h-20 w-3/4" />
           <Skeleton className="h-12 w-1/2 ml-auto" />

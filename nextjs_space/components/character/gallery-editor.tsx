@@ -61,8 +61,8 @@ export function GalleryEditor({ value, onChange, characterName, onUseAsAvatar }:
     <div className="space-y-3">
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {value.map((g, i) => (
-          <div key={g.id} className="rounded-xl bg-background ring-1 ring-border overflow-hidden">
-            <div className="relative aspect-square bg-muted">
+          <div key={g.id} className="min-w-0 rounded-xl bg-background ring-1 ring-border">
+            <div className="relative aspect-square rounded-t-xl bg-muted">
               <CardCoverImage src={g.url} alt={g.label || `${characterName} reference ${i + 1}`} className="absolute inset-0 h-full w-full" />
               {i === 0 && (
                 <span className="absolute left-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">Primary</span>
@@ -85,7 +85,7 @@ export function GalleryEditor({ value, onChange, characterName, onUseAsAvatar }:
               value={g.label}
               onChange={(e) => update(g.id, { label: e.target.value })}
               placeholder="Label, e.g. Luna – battle armor"
-              className="h-8 rounded-none border-0 border-t border-border text-xs focus-visible:ring-0"
+              className="h-8 rounded-none rounded-b-xl border-0 border-t border-border text-xs focus-visible:ring-0"
             />
           </div>
         ))}

@@ -89,7 +89,7 @@ function NavDrawerContent({ open, onClose }: { open: boolean; onClose: () => voi
         aria-label="Main menu"
         aria-hidden={!open}
         className={cn(
-          'fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] flex flex-col bg-card shadow-2xl transition-transform duration-300 ease-out',
+          'fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] flex flex-col overflow-y-auto overscroll-contain bg-card shadow-2xl transition-transform duration-300 ease-out',
           open ? 'translate-x-0' : '-translate-x-full invisible'
         )}
       >
@@ -215,7 +215,7 @@ function NavDrawerContent({ open, onClose }: { open: boolean; onClose: () => voi
         </nav>
 
         <div className="mt-5 px-6 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Active Chats</div>
-        <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-0.5">
+        <div className="min-h-[10rem] flex-1 overflow-y-auto px-3 pb-4 space-y-0.5">
           {sessions.map((s) => (
             <Link
               key={s.id}

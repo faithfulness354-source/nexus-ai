@@ -105,7 +105,7 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
 
   return (
     <>
-    {/* The compact preview sits in an unpadded, clipping panel, so it must not bleed outward. */}
+    {/* The compact preview sits in an unpadded panel, so it must not bleed outward. */}
     <div className={cn('md:hidden', !compact && '-mx-4 sm:-mx-6')}>
       <MobileProfileView profile={profile} pinned={visiblePinned} creations={library} canEditCard={canEdit} ownProfile={ownProfile || !!onProfileSong} />
     </div>
@@ -129,8 +129,8 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
       )}
       <div className="relative z-10">
       {/* Banner */}
-      <div className={cn('profile-banner-wrapper relative w-full overflow-hidden rounded-2xl', bannerIsImage ? (compact ? 'min-h-32' : 'min-h-44 sm:min-h-64') : (compact ? 'h-32' : 'h-44 sm:h-64'))}>
-        <div className={cn('absolute inset-0', profile.bannerAnimated && !bannerIsVideo && 'profile-banner-animated')} style={{ backgroundImage: theme.gradient }} />
+      <div className={cn('profile-banner-wrapper relative w-full rounded-2xl', bannerIsImage ? (compact ? 'min-h-32' : 'min-h-44 sm:min-h-64') : (compact ? 'h-32 overflow-hidden' : 'h-44 overflow-hidden sm:h-64'))}>
+        <div className={cn('absolute inset-0 rounded-[inherit]', profile.bannerAnimated && !bannerIsVideo && 'profile-banner-animated')} style={{ backgroundImage: theme.gradient }} />
         {bannerIsVideo ? (
           <video
             autoPlay
@@ -151,7 +151,7 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
             backdropClassName={profile.bannerAnimated ? 'profile-banner-drift' : undefined}
           />
         ) : null}
-        {profile.banner && profile.bannerAnimated && !bannerIsVideo && <div className="absolute inset-0 profile-banner-shimmer" />}
+        {profile.banner && profile.bannerAnimated && !bannerIsVideo && <div className="absolute inset-0 rounded-[inherit] profile-banner-shimmer" />}
         {theme.sovereign && !bannerIsImage && <div className="sovereign-slash pointer-events-none absolute inset-y-0 right-[8%] w-[42%] opacity-80" style={{ backgroundImage: theme.gradient }} />}
         {!bannerIsImage && (
           <>
@@ -162,7 +162,7 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
             />
           </>
         )}
-        <div className="banner-title-container banner-display-name-wrapper top-4 left-6">
+        <div className={cn('banner-title-container banner-display-name-wrapper top-4 left-6', bannerIsImage && '[&_.banner-display-name]:whitespace-normal [&_.banner-display-name]:break-words')}>
           <div className="banner-display-name-container">
             <h1 className={cn('banner-display-name banner-title-wrapper whitespace-nowrap', theme.sovereign && profile.bannerNameGlow && 'sovereign-glitch')} style={bannerNameStyle(profile.bannerNameSize ?? DEFAULT_BANNER_NAME_SIZE, profile.bannerNameColor || style.typeAccent || '', !!profile.bannerNameGlow)}>{name}</h1>
           </div>
@@ -174,7 +174,7 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
       <div className={cn('relative px-4 sm:px-8 flex flex-col sm:flex-row sm:items-end gap-4 overflow-visible', compact ? 'mt-4' : 'mt-5')}>
         <div className="flex min-w-0 flex-1 flex-row items-end gap-4 overflow-visible">
         <div
-          className={cn('profile-avatar relative shrink-0 overflow-hidden', profile.image ? 'rounded-xl' : 'rounded-full', 'bg-secondary ring-4 ring-background flex items-center justify-center font-display font-bold text-3xl', compact ? 'h-20 w-20' : 'h-28 w-28')}
+          className={cn('profile-avatar relative shrink-0', profile.image ? 'rounded-xl' : 'rounded-full', 'bg-secondary ring-4 ring-background flex items-center justify-center font-display font-bold text-3xl', compact ? 'h-20 w-20' : 'h-28 w-28')}
           style={{ boxShadow: `0 0 0 2px ${typeColor}, 0 0 30px ${theme.glow}` }}
         >
           {profile.image ? <CardCoverImage src={profile.image} alt={name} className="absolute inset-0 h-full w-full" /> : <span style={{ color: theme.accent }}>{name[0]?.toUpperCase()}</span>}

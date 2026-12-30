@@ -67,12 +67,12 @@ export function CharacterCard({ id, name, title, summary, scenario, creator, tag
   const blurb = htmlToPlainText(summary || scenario || '').replace(/[#*_`>]|!?\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
 
   return (
-    <div className={cn('group relative flex flex-col rounded-2xl bg-card overflow-hidden shadow-lg shadow-black/30 ring-1 ring-white/5 transition-shadow duration-300 touch-manipulation md:transition-all md:hover:-translate-y-1 hover:ring-primary/40 hover:shadow-primary/10', className)} style={frameStyle}>
+    <div className={cn('group relative flex flex-col min-w-0 rounded-2xl bg-card shadow-lg shadow-black/30 ring-1 ring-white/5 transition-shadow duration-300 touch-manipulation md:transition-all md:hover:-translate-y-1 hover:ring-primary/40 hover:shadow-primary/10', className)} style={frameStyle}>
       {glitch && <BoxGlitchLayers />}
       <Link href={`/characters/${id}`} className="absolute inset-0 z-10 touch-manipulation" aria-label={`View ${name}`} />
 
       {/* Square frame matches typical 1024² card art; CardCoverImage adapts tall/wide fits. */}
-      <div className="relative aspect-square overflow-hidden bg-secondary">
+      <div className="relative aspect-square w-full shrink-0 rounded-t-2xl bg-secondary">
         {cover ? (
           <CardCoverImage
             src={cover}
@@ -83,9 +83,9 @@ export function CharacterCard({ id, name, title, summary, scenario, creator, tag
             onError={() => setImageError(true)}
           />
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
+          <div className="absolute inset-0 rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-card via-card/15 to-transparent" />
+        {!cover && <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-t from-card via-card/15 to-transparent" />}
         <span
           className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white"
           aria-label={`${chatCount} chats`}
@@ -128,7 +128,7 @@ export function CharacterCard({ id, name, title, summary, scenario, creator, tag
           <BadgeCheck className="h-3 w-3 shrink-0" />
           <span className="truncate">@{creator || 'Anonymous'}</span>
         </span>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-3">{blurb || 'No description yet.'}</p>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-3 break-words">{blurb || 'No description yet.'}</p>
 
         <div className="mt-auto pt-3">
           <div className="flex flex-wrap gap-1 min-w-0">
@@ -137,7 +137,7 @@ export function CharacterCard({ id, name, title, summary, scenario, creator, tag
                 key={tag}
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onTagClick?.(tag); }}
-                className="relative z-20 touch-manipulation rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-primary/20 hover:text-primary transition-colors"
+                className="relative z-20 max-w-full break-words touch-manipulation rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-primary/20 hover:text-primary transition-colors"
               >
                 #{tag}
               </button>

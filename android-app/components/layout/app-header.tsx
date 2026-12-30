@@ -61,7 +61,7 @@ export function AppHeader({ left, center, right, hideProfile }: AppHeaderProps) 
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-14 w-full shrink-0 bg-background/85 backdrop-blur-md border-b border-border flex items-center gap-2 px-2 sm:px-4">
+      <header className="sticky top-0 z-40 min-h-[3.5rem] w-full shrink-0 bg-background/85 backdrop-blur-md border-b border-border flex flex-wrap items-center py-1 gap-2 px-2 sm:px-4">
         <button
           type="button"
           aria-label="Open menu"
@@ -71,17 +71,17 @@ export function AppHeader({ left, center, right, hideProfile }: AppHeaderProps) 
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className={`${center ? 'shrink-0' : 'flex-1'} min-w-0 flex items-center`}>
+        <div className={`${center ? 'min-w-0' : 'min-w-[3rem] flex-1 basis-12'} flex items-center`}>
           {left ?? (
-            <Link href="/" className="flex items-center gap-2">
-              <Sparkles className="h-6 w-6 text-primary" />
-              <span className="font-display font-bold text-lg tracking-tight">NexusAI</span>
+            <Link href="/" className="flex min-w-0 items-center gap-2">
+              <Sparkles className="h-6 w-6 shrink-0 text-primary" />
+              <span className="truncate font-display font-bold text-lg tracking-tight">NexusAI</span>
             </Link>
           )}
         </div>
         {center && <div className="flex-1 min-w-0 flex justify-center px-2 lg:px-6"><div className="hidden md:block w-full max-w-xl">{center}</div></div>}
         {(right || !hideProfile || status?.isAdmin) && (
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2 shrink-0">
             {status?.isAdmin ? <CreatorBadge /> : <CreditsPill />}
             {right}
             {!hideProfile && <ProfileMenu onOpenDrawer={openDrawer} />}

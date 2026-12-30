@@ -636,7 +636,7 @@ export function CharacterForm({ initialData, characterId, mode }: CharacterFormP
                   id="main-card-image"
                   type="button"
                   onClick={() => avatarInput.current?.click()}
-                  className="group relative flex h-44 w-44 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-secondary ring-1 ring-white/10"
+                  className="group relative flex h-44 w-44 shrink-0 items-center justify-center rounded-xl bg-secondary ring-1 ring-white/10"
                   aria-label="Upload main card image"
                 >
                   {form.avatar ? (
@@ -649,19 +649,19 @@ export function CharacterForm({ initialData, characterId, mode }: CharacterFormP
                   ) : (
                     <ImageIcon className="h-8 w-8 text-muted-foreground" />
                   )}
-                  <span className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="absolute inset-0 z-20 rounded-[inherit] flex items-center justify-center bg-black/55 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
                     {avatarUploading ? <Loader2 className="h-6 w-6 animate-spin" /> : 'Upload'}
                   </span>
                   {avatarUploading && (
-                    <span className="absolute inset-0 z-20 flex items-center justify-center bg-black/50">
+                    <span className="absolute inset-0 z-20 rounded-[inherit] flex items-center justify-center bg-black/50">
                       <Loader2 className="h-6 w-6 animate-spin text-white" />
                     </span>
                   )}
                 </button>
                 <div className="min-w-0 flex-1 space-y-2">
                   <p className="text-xs font-semibold text-foreground">Live card preview</p>
-                  <div className="w-full max-w-[220px] overflow-hidden rounded-2xl bg-card shadow-lg shadow-black/30 ring-1 ring-white/5">
-                    <div className="relative aspect-square bg-secondary">
+                  <div className="w-full max-w-[220px] rounded-2xl bg-card shadow-lg shadow-black/30 ring-1 ring-white/5">
+                    <div className="relative aspect-square rounded-t-2xl bg-secondary">
                       {form.avatar ? (
                         <CardCoverImage
                           src={mediaVersionUrl(form.avatar)}
@@ -670,7 +670,7 @@ export function CharacterForm({ initialData, characterId, mode }: CharacterFormP
                           className="absolute inset-0 h-full w-full"
                         />
                       ) : (
-                        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40">
+                        <div className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40">
                           <ImageIcon className="h-8 w-8 text-muted-foreground" />
                         </div>
                       )}

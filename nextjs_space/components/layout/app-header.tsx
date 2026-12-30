@@ -62,7 +62,7 @@ export function AppHeader({ left, center, right, hideProfile }: AppHeaderProps) 
   return (
     <>
       <header
-        className="sticky top-0 z-40 box-border flex w-full max-w-full shrink-0 flex-wrap items-center gap-1.5 overflow-hidden border-b border-border bg-background/85 px-2 pb-1 backdrop-blur-md sm:gap-2 sm:px-4"
+        className="sticky top-0 z-40 box-border flex w-full max-w-full shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-background/85 px-2 pb-1 backdrop-blur-md sm:gap-2 sm:px-4"
         style={{
           paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
           minHeight: 'calc(3.5rem + max(0.5rem, env(safe-area-inset-top)))',
@@ -78,7 +78,7 @@ export function AppHeader({ left, center, right, hideProfile }: AppHeaderProps) 
           <Menu className="h-5 w-5" />
         </button>
         {/* Keep room for a 36px avatar plus padding; the actions wrap to a new row before they squeeze it. */}
-        <div className="flex min-w-[3rem] flex-1 basis-12 items-center overflow-hidden">
+        <div className="flex min-w-[3rem] flex-1 basis-12 items-center">
           {left ?? (
             <Link href="/" className="flex min-w-0 items-center gap-1.5">
               <Sparkles className="h-5 w-5 shrink-0 text-primary sm:h-6 sm:w-6" />

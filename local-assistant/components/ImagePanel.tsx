@@ -15,9 +15,9 @@ export function ImagePanel({
   }
 
   return (
-    <figure className="mt-3 overflow-hidden rounded-xl border border-white/10 bg-ink-950">
+    <figure className="mt-3 rounded-xl border border-white/10 bg-ink-950">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={dataUrl} alt={alt} className="max-h-[28rem] w-full object-contain bg-black/40" />
+      <img src={dataUrl} alt={alt} className="block h-auto max-h-[28rem] w-full rounded-t-xl object-contain bg-black/40" />
       <figcaption className="flex items-center justify-between gap-3 border-t border-white/10 px-3 py-2">
         <span className="truncate text-xs text-mist-500">Local generation</span>
         <button

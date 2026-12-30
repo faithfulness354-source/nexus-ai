@@ -52,7 +52,7 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
       )}
 
       <div className="relative z-10 flex flex-col">
-        <div className={cn('relative w-full overflow-hidden', bannerImage ? 'min-h-52 bg-background pb-12' : 'h-52')}>
+        <div className={cn('relative w-full', bannerImage ? 'min-h-52 bg-background pb-12' : 'h-52 overflow-hidden')}>
           {!bannerImage && <div className="absolute inset-0" style={{ backgroundImage: theme.gradient }} />}
           {bannerVideo ? (
             <video autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: bannerFocusPosition(profile.bannerPositionY) }} src={profile.bannerVideoUrl} />
@@ -62,9 +62,9 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
           {!bannerImage && <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />}
         </div>
 
-        <div className="flex flex-col gap-3 px-4">
+        <div className="relative flex flex-col gap-3 px-4">
           <div className="-mt-10 flex items-end gap-3">
-            <div className={cn('relative h-20 w-20 shrink-0 overflow-hidden bg-secondary ring-4 ring-background', profile.image ? 'rounded-xl' : 'rounded-full')} style={{ boxShadow: `0 0 0 2px ${theme.accent}` }}>
+            <div className={cn('relative h-20 w-20 shrink-0 bg-secondary ring-4 ring-background', profile.image ? 'rounded-xl' : 'rounded-full')} style={{ boxShadow: `0 0 0 2px ${theme.accent}` }}>
               {profile.image ? <CardCoverImage src={profile.image} alt="" className="absolute inset-0 h-full w-full" /> : <span className="flex h-full items-center justify-center font-display text-2xl font-bold" style={{ color: theme.accent }}>{name[0]?.toUpperCase()}</span>}
             </div>
             <div className="min-w-0 flex-1 pb-1">
@@ -171,9 +171,9 @@ function MobileCard({ item, canEdit }: { item: ProfileCharacter; canEdit: boolea
   const raw = String(item.avatar || item.banner || '').trim();
   const cover = !imageError && raw ? mediaVersionUrl(raw) : '';
   return (
-    <article className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/10">
+    <article className="min-w-0 rounded-2xl bg-card ring-1 ring-white/10">
       <Link href={`/characters/${item.id}`} className="block">
-        <div className="relative aspect-square bg-secondary">
+        <div className="relative aspect-square rounded-t-2xl bg-secondary">
           {cover ? (
             <CardCoverImage
               src={cover}
@@ -183,7 +183,7 @@ function MobileCard({ item, canEdit }: { item: ProfileCharacter; canEdit: boolea
               onError={() => setImageError(true)}
             />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
+            <div className="absolute inset-0 rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
           )}
         </div>
         <p className="truncate px-2.5 pt-2 text-sm font-semibold">{item.name}</p>

@@ -133,8 +133,8 @@ export function SceneMessageBody({ messageId, content, streaming, onContentUpdat
         }
         if (segment.type === 'image') {
           return (
-            <figure key={`i-${index}`} className="overflow-hidden rounded-xl ring-1 ring-white/10 bg-black/20">
-              <CardCoverImage src={segment.url} alt={segment.description || 'Scene'} className="w-full" naturalClassName="max-h-[28rem]" />
+            <figure key={`i-${index}`} className="rounded-xl ring-1 ring-white/10 bg-black/20">
+              <CardCoverImage src={segment.url} alt={segment.description || 'Scene'} className="w-full rounded-t-xl" naturalClassName="max-h-[28rem]" />
               <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-muted-foreground">
                 <span className="min-w-0 truncate">{segment.description || 'Scene render'}</span>
                 <Button

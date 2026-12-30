@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { uploadProfileAudio } from '@/lib/upload-client';
 import { RichContent } from '@/components/editor/rich-content';
 import { CharacterCard, cardAudioTrack } from '@/components/gallery/character-card';
+import { CardCoverImage } from '@/components/gallery/card-cover-image';
 import { ACCENT_THEMES, DEFAULT_BANNER_NAME_SIZE, DEFAULT_PROFILE_STYLE, bannerFocusPosition, bannerNameStyle, isAccentTheme, type ProfileBadge, type ProfileStyle } from '@/lib/profile';
 import { cn } from '@/lib/utils';
 import { useAccess } from '@/components/billing/access-provider';
@@ -85,6 +86,7 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
   const showVideo = profile.profileBgType === 'video' && !!profile.profileBgVideoUrl;
   const bannerIsVideo = profile.bannerMediaType === 'video' && !!profile.bannerVideoUrl;
   const bannerFocus = bannerFocusPosition(profile.bannerPositionY);
+  const bannerIsImage = !bannerIsVideo && !!profile.banner;
   const name = profile.displayName || profile.username || 'Creator';
   const [songUrl, setSongUrl] = useState(profile.profileSongUrl ?? '');
   const nextSong = profile.profileSongUrl ?? '';
@@ -103,7 +105,8 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
 
   return (
     <>
-    <div className="-mx-4 sm:-mx-6 md:hidden">
+    {/* The compact preview sits in an unpadded panel, so it must not bleed outward. */}
+    <div className={cn('md:hidden', !compact && '-mx-4 sm:-mx-6')}>
       <MobileProfileView profile={profile} pinned={visiblePinned} creations={library} canEditCard={canEdit} ownProfile={ownProfile || !!onProfileSong} />
     </div>
     <div className="profile-stage relative hidden md:block" style={{ ['--profile-accent' as any]: theme.accent, ['--profile-glow' as any]: theme.glow, ['--profile-card-opacity' as any]: String(cardOpacity / 100), ['--glitch-overlay-opacity' as any]: String(style.glitchOverlayOpacity) }}>
@@ -126,8 +129,8 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
       )}
       <div className="relative z-10">
       {/* Banner */}
-      <div className={cn('profile-banner-wrapper relative w-full overflow-hidden rounded-2xl', compact ? 'h-32' : 'h-44 sm:h-64')}>
-        <div className={cn('absolute inset-0', profile.bannerAnimated && !bannerIsVideo && 'profile-banner-animated')} style={{ backgroundImage: theme.gradient }} />
+      <div className={cn('profile-banner-wrapper relative w-full rounded-2xl', bannerIsImage ? (compact ? 'min-h-32' : 'min-h-44 sm:min-h-64') : (compact ? 'h-32 overflow-hidden' : 'h-44 overflow-hidden sm:h-64'))}>
+        <div className={cn('absolute inset-0 rounded-[inherit]', profile.bannerAnimated && !bannerIsVideo && 'profile-banner-animated')} style={{ backgroundImage: theme.gradient }} />
         {bannerIsVideo ? (
           <video
             autoPlay
@@ -139,23 +142,27 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
             src={profile.bannerVideoUrl}
           />
         ) : profile.banner ? (
-          <img
+          <CardCoverImage
             src={profile.banner}
             alt={`${name} banner`}
-            loading="lazy"
-            decoding="async"
-            className={cn('absolute inset-0 h-full w-full object-cover', profile.bannerAnimated && 'profile-banner-drift')}
-            style={{ objectPosition: bannerFocus, transformOrigin: 'center top' }}
+            loading="eager"
+            className={cn('w-full', compact ? 'min-h-32' : 'min-h-44 sm:min-h-64')}
+            naturalClassName={compact ? 'max-h-80' : 'max-h-[70vh]'}
+            backdropClassName={profile.bannerAnimated ? 'profile-banner-drift' : undefined}
           />
         ) : null}
-        {profile.banner && profile.bannerAnimated && !bannerIsVideo && <div className="absolute inset-0 profile-banner-shimmer" />}
-        {theme.sovereign && <div className="sovereign-slash pointer-events-none absolute inset-y-0 right-[8%] w-[42%] opacity-80" style={{ backgroundImage: theme.gradient }} />}
-        <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-        <div
-          className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-150"
-          style={{ backgroundColor: 'rgba(0, 0, 0, var(--glitch-overlay-opacity, 0.5))' }}
-        />
-        <div className="banner-title-container banner-display-name-wrapper top-4 left-6">
+        {profile.banner && profile.bannerAnimated && !bannerIsVideo && <div className="absolute inset-0 rounded-[inherit] profile-banner-shimmer" />}
+        {theme.sovereign && !bannerIsImage && <div className="sovereign-slash pointer-events-none absolute inset-y-0 right-[8%] w-[42%] opacity-80" style={{ backgroundImage: theme.gradient }} />}
+        {!bannerIsImage && (
+          <>
+            <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+            <div
+              className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-150"
+              style={{ backgroundColor: 'rgba(0, 0, 0, var(--glitch-overlay-opacity, 0.5))' }}
+            />
+          </>
+        )}
+        <div className={cn('banner-title-container banner-display-name-wrapper top-4 left-6', bannerIsImage && '[&_.banner-display-name]:whitespace-normal [&_.banner-display-name]:break-words')}>
           <div className="banner-display-name-container">
             <h1 className={cn('banner-display-name banner-title-wrapper whitespace-nowrap', theme.sovereign && profile.bannerNameGlow && 'sovereign-glitch')} style={bannerNameStyle(profile.bannerNameSize ?? DEFAULT_BANNER_NAME_SIZE, profile.bannerNameColor || style.typeAccent || '', !!profile.bannerNameGlow)}>{name}</h1>
           </div>
@@ -167,10 +174,10 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
       <div className={cn('relative px-4 sm:px-8 flex flex-col sm:flex-row sm:items-end gap-4 overflow-visible', compact ? 'mt-4' : 'mt-5')}>
         <div className="flex min-w-0 flex-1 flex-row items-end gap-4 overflow-visible">
         <div
-          className={cn('profile-avatar relative shrink-0 rounded-full overflow-hidden bg-secondary ring-4 ring-background flex items-center justify-center font-display font-bold text-3xl', compact ? 'h-20 w-20' : 'h-28 w-28')}
+          className={cn('profile-avatar relative shrink-0', profile.image ? 'rounded-xl' : 'rounded-full', 'bg-secondary ring-4 ring-background flex items-center justify-center font-display font-bold text-3xl', compact ? 'h-20 w-20' : 'h-28 w-28')}
           style={{ boxShadow: `0 0 0 2px ${typeColor}, 0 0 30px ${theme.glow}` }}
         >
-          {profile.image ? <img src={profile.image} alt={name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span style={{ color: theme.accent }}>{name[0]?.toUpperCase()}</span>}
+          {profile.image ? <CardCoverImage src={profile.image} alt={name} className="absolute inset-0 h-full w-full" /> : <span style={{ color: theme.accent }}>{name[0]?.toUpperCase()}</span>}
         </div>
         <div className="overflow-visible pb-1">
           {!compact && access?.username && profile.username === access.username && (
@@ -353,7 +360,7 @@ function Section({ title, icon: Icon, accent, compact, layout, children }: { tit
   return (
     <section className="mt-8 px-4 py-4 sm:mx-8 sm:px-4">
       <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold"><Icon className="h-4 w-4" style={{ color: accent }} />{title}</h2>
-      <div className={layout === 'row' ? 'flex gap-3 overflow-x-auto pb-2' : cn('grid gap-4 grid-cols-2', !compact && 'md:grid-cols-3 lg:grid-cols-4')}>{children}</div>
+      <div className={layout === 'row' ? '-mx-1 -mt-2 flex gap-3 overflow-x-auto px-1 pt-2 pb-2' : cn('grid gap-4 grid-cols-2', !compact && 'md:grid-cols-3 lg:grid-cols-4')}>{children}</div>
     </section>
   );
 }

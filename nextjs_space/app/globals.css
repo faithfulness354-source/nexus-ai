@@ -287,7 +287,8 @@
 .profile-settings div.live-preview-box {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow: visible;
+  min-width: 0;
 }
 .box-glitch-video { display: none !important; }
 .box-glitch-shade { z-index: 10; }
@@ -354,6 +355,10 @@
   animation: none !important;
 }
 /* Authored inline styles in bios may set a fixed size or object-fit: cover. */
+img[data-fit-image] {
+  clip-path: none !important;
+  transform: none !important;
+}
 .rich-content img, .rp-image, img[data-fit-image] {
   object-fit: contain !important;
   object-position: center !important;

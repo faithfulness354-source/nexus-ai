@@ -26,7 +26,7 @@ export function CharacterAvatar({ src, name, className, version }: { src?: strin
   const showImage = !!image && failed !== image;
   return (
     // A circle would clip the image's corners, so pictured avatars use a softened square.
-    <div className={cn('relative shrink-0 overflow-hidden flex items-center justify-center font-bold text-white bg-gradient-to-br', showImage ? 'rounded-[4px]' : 'rounded-full', pick(label), className)}>
+    <div className={cn('relative shrink-0 flex items-center justify-center font-bold text-white bg-gradient-to-br', showImage ? 'rounded-[4px]' : 'rounded-full', pick(label), className)}>
       {showImage ? (
         <CardCoverImage src={image} alt={`${label} avatar`} className="absolute inset-0 h-full w-full" onError={() => setFailed(image)} />
       ) : (

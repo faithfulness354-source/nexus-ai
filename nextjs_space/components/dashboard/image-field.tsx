@@ -40,7 +40,7 @@ export function ImageField({ value, onChange, shape = 'circle', label, className
         aria-label={label}
         onClick={() => input.current?.click()}
         className={cn(
-          'relative h-full w-full overflow-hidden bg-secondary ring-1 ring-white/10 hover:ring-primary/60 transition flex items-center justify-center',
+          'relative h-full w-full bg-secondary ring-1 ring-white/10 hover:ring-primary/60 transition flex items-center justify-center',
           shape === 'circle' && !value ? 'rounded-full' : 'rounded-xl'
         )}
       >
@@ -49,10 +49,10 @@ export function ImageField({ value, onChange, shape = 'circle', label, className
         ) : value ? (
           <CardCoverImage src={value} alt={label} className="min-h-32 w-full" naturalClassName="max-h-80" />
         ) : <ImagePlus className="h-6 w-6 text-muted-foreground" />}
-        <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs font-medium text-white">
+        <span className="absolute inset-0 rounded-[inherit] bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs font-medium text-white">
           {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : value ? 'Change' : 'Upload'}
         </span>
-        {busy && <span className="absolute inset-0 bg-black/50 flex items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-white" /></span>}
+        {busy && <span className="absolute inset-0 rounded-[inherit] bg-black/50 flex items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-white" /></span>}
       </button>
       {value && !busy && (
         <button

@@ -40,7 +40,7 @@ export function ProfileMenu({ onOpenDrawer }: { onOpenDrawer: () => void }) {
         <button
           type="button"
           aria-label="Profile menu"
-          className={`relative h-9 w-9 shrink-0 overflow-hidden ${showImage ? 'rounded-[4px]' : 'rounded-full'} bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white text-sm font-bold flex items-center justify-center ring-2 transition ${status?.isAdmin ? 'ring-amber-400/80' : 'ring-transparent hover:ring-primary/60'}`}
+          className={`relative h-9 w-9 shrink-0 ${showImage ? 'rounded-[4px]' : 'rounded-full'} bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white text-sm font-bold flex items-center justify-center ring-2 transition ${status?.isAdmin ? 'ring-amber-400/80' : 'ring-transparent hover:ring-primary/60'}`}
         >
           {showImage && avatarUrl ? (
             <CardCoverImage

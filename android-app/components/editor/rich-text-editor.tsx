@@ -9,7 +9,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { imageForCard } from '@/lib/upload-client';
+import { uploadImage } from '@/lib/upload-client';
 import { imageTag, isSafeImageSrc, looksLikeHtml, promoteImages, textToHtml } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -449,7 +449,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 120, 
     if (!file) return;
     setUploading(true);
     try {
-      const up = await imageForCard(file);
+      const up = await uploadImage(file);
       insertImage(up.url);
     } catch (err: any) {
       console.error('Inline image upload failed:', err);

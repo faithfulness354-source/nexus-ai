@@ -182,28 +182,7 @@ export function ProfileHub() {
 
           <div className="rounded-2xl bg-card p-5 ring-1 ring-white/5 space-y-4">
             <Label>Banner</Label>
-            <ImageField shape="banner" value={p.banner} positionY={p.bannerPositionY} onChange={(banner) => set({ banner, bannerPositionY: banner ? p.bannerPositionY : 0 })} label="Profile banner" />
-            {p.banner && (
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor="banner-focus">Banner focus</Label>
-                  <span className="text-[11px] text-muted-foreground">{p.bannerPositionY}% from the top</span>
-                </div>
-                <input
-                  id="banner-focus"
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={p.bannerPositionY}
-                  onChange={(e) => set({ bannerPositionY: Number(e.target.value) })}
-                  className="mt-2 w-full accent-primary"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={p.bannerPositionY}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">Drag to choose which part of a tall image stays visible. The default sits 15% from the top, so faces are not cut off.</p>
-              </div>
-            )}
+            <ImageField shape="banner" value={p.banner} onChange={(banner) => set({ banner, bannerPositionY: banner ? p.bannerPositionY : 0 })} label="Profile banner" />
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium">Animated banner</p>
