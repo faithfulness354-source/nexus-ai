@@ -1,6 +1,5 @@
 'use client';
 
-import { cropToAspect, CROP_PRESETS, type CropPreset } from './image-crop';
 import { prepareImageForUpload } from './image-prepare';
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -98,15 +97,14 @@ async function putSignedFile(uploadUrl: string, file: File): Promise<void> {
 /**
  * Uploads an image and returns its public URL.
  * Always client-prepares (max 1200px edge, under ~2MB, aspect preserved) before upload.
- * Pass `crop` only when a forced centre-crop is required (e.g. round profile avatars).
+ * Uploads are never cropped, so every image keeps its full frame.
  * A local file is saved even when the cloud upload address is missing or not a URL.
  */
-export async function uploadImage(input: File, crop?: CropPreset): Promise<{ url: string; cloud_storage_path: string; isPublic: boolean }> {
+export async function uploadImage(input: File): Promise<{ url: string; cloud_storage_path: string; isPublic: boolean }> {
   const contentType = imageType(input);
   if (!contentType) throw new Error(`${input.name || 'That file'} is not an image`);
   if (input.size > MAX_IMAGE_BYTES) throw new Error(`${input.name || 'That file'} is larger than 20 MB`);
-  const prepared = await prepareImageForUpload(input);
-  const file = crop ? await cropToAspect(prepared, CROP_PRESETS[crop]) : prepared;
+  const file = await prepareImageForUpload(input);
   const typed = new File([file], file.name || 'image.png', { type: file.type || contentType });
 
   try {

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { uploadImage } from '@/lib/upload-client';
 import { bannerFocusPosition } from '@/lib/profile';
 import { cn } from '@/lib/utils';
+import { CardCoverImage } from '@/components/gallery/card-cover-image';
 
 /** Click-to-upload image slot (avatar circle or wide banner). */
 export function ImageField({ value, onChange, shape = 'circle', label, className, positionY = 0 }: {
@@ -23,7 +24,7 @@ export function ImageField({ value, onChange, shape = 'circle', label, className
     if (!file) return;
     setBusy(true);
     try {
-      const { url } = await uploadImage(file, shape === 'circle' ? 'avatar' : undefined);
+      const { url } = await uploadImage(file);
       onChange(url);
     } catch (err: any) {
       console.error('Image upload failed:', err);
@@ -42,15 +43,17 @@ export function ImageField({ value, onChange, shape = 'circle', label, className
         onClick={() => input.current?.click()}
         className={cn(
           'relative h-full w-full overflow-hidden bg-secondary ring-1 ring-white/10 hover:ring-primary/60 transition flex items-center justify-center',
-          shape === 'circle' ? 'rounded-full' : 'rounded-xl'
+          shape === 'circle' && !value ? 'rounded-full' : 'rounded-xl'
         )}
       >
-        {value ? (
+        {value && shape === 'circle' ? (
+          <CardCoverImage src={value} alt={label} className="absolute inset-0 h-full w-full" />
+        ) : value ? (
           <img
             src={value}
             alt={label}
-            className={cn('absolute inset-0 h-full w-full object-cover', shape === 'banner' && 'object-top')}
-            style={{ objectPosition: shape === 'banner' ? bannerFocusPosition(positionY) : 'center center' }}
+            className="absolute inset-0 h-full w-full object-cover object-top"
+            style={{ objectPosition: bannerFocusPosition(positionY) }}
           />
         ) : <ImagePlus className="h-6 w-6 text-muted-foreground" />}
         <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs font-medium text-white">

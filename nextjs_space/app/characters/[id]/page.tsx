@@ -46,17 +46,17 @@ export default async function CharacterDetailPage({ params }: { params: Promise<
       <AppHeader />
       <main className="mx-auto w-full max-w-3xl px-4 py-6">
         <article className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/10">
-          <div className="relative mx-auto aspect-square w-full max-w-xl bg-secondary">
-            {cover ? (
-              <CardCoverImage
-                src={cover}
-                alt={`${character.name} cover`}
-                className="absolute inset-0 h-full w-full"
-              />
-            ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
-            )}
-          </div>
+          {cover ? (
+            <CardCoverImage
+              src={cover}
+              alt={`${character.name} cover`}
+              loading="eager"
+              className="min-h-40 w-full"
+              naturalClassName="max-h-[75vh]"
+            />
+          ) : (
+            <div className="mx-auto aspect-square w-full max-w-xl bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
+          )}
           <div className="space-y-3 p-5 pb-6">
             <h1 className="font-display text-3xl font-bold">{character.name}</h1>
             {character.title?.trim() && <p className="text-sm italic text-muted-foreground">{character.title}</p>}

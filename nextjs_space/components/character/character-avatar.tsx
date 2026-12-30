@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { mediaVersionUrl } from '@/lib/media-src';
 import { cn } from '@/lib/utils';
+import { CardCoverImage } from '@/components/gallery/card-cover-image';
 
 const GRADIENTS = [
   'from-violet-600 to-fuchsia-500',
@@ -19,13 +20,15 @@ function pick(name: string) {
 }
 
 export function CharacterAvatar({ src, name, className, version }: { src?: string | null; name?: string | null; className?: string; version?: string | number | Date | null }) {
-  const [error, setError] = useState(false);
+  const [failed, setFailed] = useState('');
   const label = (name ?? '?').trim() || '?';
   const image = mediaVersionUrl(src, version);
+  const showImage = !!image && failed !== image;
   return (
-    <div className={cn('relative shrink-0 rounded-full overflow-hidden flex items-center justify-center font-bold text-white bg-gradient-to-br', pick(label), className)}>
-      {image && !error ? (
-        <img key={image} src={image} alt={`${label} avatar`} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover object-center" onError={() => setError(true)} />
+    // A circle would clip the image's corners, so pictured avatars use a softened square.
+    <div className={cn('relative shrink-0 overflow-hidden flex items-center justify-center font-bold text-white bg-gradient-to-br', showImage ? 'rounded-[4px]' : 'rounded-full', pick(label), className)}>
+      {showImage ? (
+        <CardCoverImage src={image} alt={`${label} avatar`} className="absolute inset-0 h-full w-full" onError={() => setFailed(image)} />
       ) : (
         <span>{label.slice(0, 1).toUpperCase()}</span>
       )}

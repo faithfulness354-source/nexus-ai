@@ -353,6 +353,30 @@
 .avatar-container {
   animation: none !important;
 }
+/* Authored inline styles in bios may set a fixed size or object-fit: cover. */
+.rich-content img, .rp-image, img[data-fit-image] {
+  object-fit: contain !important;
+  object-position: center !important;
+  max-width: 100% !important;
+}
+.rich-content img, .rp-image {
+  clip-path: none !important;
+  clip: auto !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  transform: none !important;
+}
+.rich-content :has(img) {
+  overflow: visible !important;
+  max-height: none !important;
+  clip-path: none !important;
+}
+.rich-content :has(img)[style*="height"] {
+  height: auto !important;
+}
+.rich-content img[style*="absolute"], .rich-content img[style*="fixed"] {
+  position: static !important;
+}
 .sovereign-slash { clip-path: polygon(0 0, 100% 0, 85% 100%, 0% 100%); }
 @media (prefers-reduced-motion: reduce) {
   .profile-banner-animated, .profile-banner-drift { animation: none; }

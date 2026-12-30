@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { uploadProfileAudio } from '@/lib/upload-client';
 import { RichContent } from '@/components/editor/rich-content';
 import { CharacterCard, cardAudioTrack } from '@/components/gallery/character-card';
+import { CardCoverImage } from '@/components/gallery/card-cover-image';
 import { ACCENT_THEMES, DEFAULT_BANNER_NAME_SIZE, DEFAULT_PROFILE_STYLE, bannerFocusPosition, bannerNameStyle, isAccentTheme, type ProfileBadge, type ProfileStyle } from '@/lib/profile';
 import { cn } from '@/lib/utils';
 import { useAccess } from '@/components/billing/access-provider';
@@ -167,10 +168,10 @@ export function PublicProfile({ profile, pinned, creations, compact, onProfileSo
       <div className={cn('relative px-4 sm:px-8 flex flex-col sm:flex-row sm:items-end gap-4 overflow-visible', compact ? 'mt-4' : 'mt-5')}>
         <div className="flex min-w-0 flex-1 flex-row items-end gap-4 overflow-visible">
         <div
-          className={cn('profile-avatar relative shrink-0 rounded-full overflow-hidden bg-secondary ring-4 ring-background flex items-center justify-center font-display font-bold text-3xl', compact ? 'h-20 w-20' : 'h-28 w-28')}
+          className={cn('profile-avatar relative shrink-0 overflow-hidden', profile.image ? 'rounded-xl' : 'rounded-full', 'bg-secondary ring-4 ring-background flex items-center justify-center font-display font-bold text-3xl', compact ? 'h-20 w-20' : 'h-28 w-28')}
           style={{ boxShadow: `0 0 0 2px ${typeColor}, 0 0 30px ${theme.glow}` }}
         >
-          {profile.image ? <img src={profile.image} alt={name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span style={{ color: theme.accent }}>{name[0]?.toUpperCase()}</span>}
+          {profile.image ? <CardCoverImage src={profile.image} alt={name} className="absolute inset-0 h-full w-full" /> : <span style={{ color: theme.accent }}>{name[0]?.toUpperCase()}</span>}
         </div>
         <div className="overflow-visible pb-1">
           {!compact && access?.username && profile.username === access.username && (

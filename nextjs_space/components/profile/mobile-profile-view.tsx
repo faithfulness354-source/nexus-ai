@@ -62,8 +62,8 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
 
         <div className="flex flex-col gap-3 px-4">
           <div className="-mt-10 flex items-end gap-3">
-            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full bg-secondary ring-4 ring-background" style={{ boxShadow: `0 0 0 2px ${theme.accent}` }}>
-              {profile.image ? <img src={profile.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-display text-2xl font-bold" style={{ color: theme.accent }}>{name[0]?.toUpperCase()}</span>}
+            <div className={cn('relative h-20 w-20 shrink-0 overflow-hidden bg-secondary ring-4 ring-background', profile.image ? 'rounded-xl' : 'rounded-full')} style={{ boxShadow: `0 0 0 2px ${theme.accent}` }}>
+              {profile.image ? <CardCoverImage src={profile.image} alt="" className="absolute inset-0 h-full w-full" /> : <span className="flex h-full items-center justify-center font-display text-2xl font-bold" style={{ color: theme.accent }}>{name[0]?.toUpperCase()}</span>}
             </div>
             <div className="min-w-0 flex-1 pb-1">
               <h1

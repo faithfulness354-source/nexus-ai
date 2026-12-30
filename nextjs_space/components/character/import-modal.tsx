@@ -10,6 +10,7 @@ import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Upload, FileJson, Link2, ClipboardPaste, CheckCircle2, Circle, Loader2, XCircle, ImageIcon, MessageCircle, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
+import { CardCoverImage } from '@/components/gallery/card-cover-image';
 
 interface ImportModalProps {
   open: boolean;
@@ -172,9 +173,9 @@ export function ImportModal({ open, onClose, onImported }: ImportModalProps) {
         {phase === 'done' && report ? (
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-3">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
+              <div className={`relative h-16 w-16 shrink-0 overflow-hidden bg-muted ${report.avatar ? 'rounded-lg' : 'rounded-full'}`}>
                 {report.avatar ? (
-                  <img src={report.avatar} alt={`${report.name} avatar`} className="h-full w-full object-cover" />
+                  <CardCoverImage src={report.avatar} alt={`${report.name} avatar`} className="absolute inset-0 h-full w-full" />
                 ) : (
                   <ImageIcon className="absolute inset-0 m-auto h-6 w-6 text-muted-foreground" />
                 )}
@@ -223,7 +224,7 @@ export function ImportModal({ open, onClose, onImported }: ImportModalProps) {
                   className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-colors ${dragging ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/60 hover:bg-muted/30'}`}
                 >
                   {preview ? (
-                    <img src={preview} alt="Selected card preview" className="h-28 w-auto max-w-full rounded-lg object-contain shadow-lg" />
+                    <img src={preview} alt="Selected card preview" className="h-auto w-auto max-h-40 max-w-full rounded-lg object-contain shadow-lg" />
                   ) : file ? (
                     <FileJson className="h-10 w-10 text-primary" />
                   ) : (

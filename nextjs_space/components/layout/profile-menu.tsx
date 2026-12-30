@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { signOut, useSession } from 'next-auth/react';
 import { History, KeyRound, Plus, UserRound, Compass, CreditCard, LogIn, LogOut, Crown, BookOpen, Code2, Palette, Shield, Users, Wrench } from 'lucide-react';
 import { usePersonaName } from '@/lib/persona';
+import { CardCoverImage } from '@/components/gallery/card-cover-image';
 import { useAccess } from '@/components/billing/access-provider';
 import { TIERS } from '@/lib/tiers';
 import {
@@ -39,14 +40,14 @@ export function ProfileMenu({ onOpenDrawer }: { onOpenDrawer: () => void }) {
         <button
           type="button"
           aria-label="Profile menu"
-          className={`h-9 w-9 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white text-sm font-bold flex items-center justify-center ring-2 transition ${status?.isAdmin ? 'ring-amber-400/80' : 'ring-transparent hover:ring-primary/60'}`}
+          className={`relative h-9 w-9 shrink-0 overflow-hidden ${showImage ? 'rounded-[4px]' : 'rounded-full'} bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white text-sm font-bold flex items-center justify-center ring-2 transition ${status?.isAdmin ? 'ring-amber-400/80' : 'ring-transparent hover:ring-primary/60'}`}
         >
-          {showImage ? (
-            <img
+          {showImage && avatarUrl ? (
+            <CardCoverImage
               key={avatarUrl}
               src={avatarUrl}
               alt="Your profile avatar"
-              className="h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full"
               onError={() => setFailedUrl(avatarUrl)}
             />
           ) : (
