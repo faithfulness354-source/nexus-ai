@@ -2,7 +2,7 @@ import 'server-only';
 import crypto from 'crypto';
 import { prisma } from '@/lib/db';
 import { AuthFlowError } from '@/lib/auth-errors';
-import { AUTH_CALLBACK_URL, isLocalHostname, normalizeEmail, parseOrigin, recoveryRedirectOptions } from '@/lib/recovery-shared';
+import { normalizeEmail } from '@/lib/recovery-shared';
 
 export { normalizeEmail };
 
@@ -35,66 +35,10 @@ export async function consumeAuthToken(purpose: TokenPurpose, raw: string): Prom
   return normalizeEmail(record.identifier.slice(purpose.length + 1));
 }
 
-/** Checks a token without consuming it. */
-export async function peekAuthToken(purpose: TokenPurpose, raw: string): Promise<boolean> {
-  if (!raw || raw.length < 20) return false;
-  const record = await prisma.verificationToken.findUnique({ where: { token: hash(raw) } });
-  return !!record && record.identifier.startsWith(`${purpose}:`) && record.expires.getTime() > Date.now();
-}
-
-// Short codes typed into the inline reset form. 8 chars from a 32-symbol alphabet (~1.1e12 combos),
-// hashed together with the email so a code only works for the address it was sent to.
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CODE_TTL_MINUTES = 15;
-const codeHash = (email: string, code: string) => hash(`code:${normalizeEmail(email)}:${code.trim().toUpperCase().replace(/[\s-]/g, '')}`);
-
-export async function createResetCode(rawEmail: string): Promise<string> {
-  const email = normalizeEmail(rawEmail);
-  const identifier = `code:${email}`;
-  const bytes = crypto.randomBytes(8);
-  const code = Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
-  await prisma.verificationToken.deleteMany({ where: { identifier } });
-  await prisma.verificationToken.create({
-    data: { identifier, token: codeHash(email, code), expires: new Date(Date.now() + CODE_TTL_MINUTES * 60_000) },
-  });
-  return code;
-}
-
-/** Single-use: returns true and deletes the code when it matches and hasn't expired. */
-export async function consumeResetCode(rawEmail: string, code: string): Promise<boolean> {
-  const email = normalizeEmail(rawEmail);
-  if (!code || code.trim().length < 6) return false;
-  const record = await prisma.verificationToken.findUnique({ where: { token: codeHash(email, code) } });
-  if (!record || record.identifier !== `code:${email}`) return false;
-  const removed = await prisma.verificationToken.deleteMany({ where: { token: record.token } });
-  if (removed.count === 0) return false;
-  return record.expires.getTime() > Date.now();
-}
-
-/**
- * Redirect for every recovery email. Always the production /auth/callback.
- * A local value in configuration or in the request is rejected and logged.
- */
-export function recoveryRedirect(request?: Request, requested?: unknown): string {
-  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
-    const candidates: [string, unknown][] = [
-      ['origin header', request?.headers.get('origin')],
-      ['NEXT_PUBLIC_SITE_URL', process.env.NEXT_PUBLIC_SITE_URL],
-      ['AUTH_URL', process.env.AUTH_URL],
-      ['NEXTAUTH_URL', process.env.NEXTAUTH_URL],
-    ];
-    for (const [source, value] of candidates) {
-      const url = typeof value === 'string' ? parseOrigin(value) : null;
-      if (url && isLocalHostname(url.hostname)) console.warn(`[recovery] rejected local ${source} ${url.origin}; using ${AUTH_CALLBACK_URL}`);
-    }
-  }
-  return recoveryRedirectOptions(requested).redirectTo;
-}
-
-export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+export const isValidEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 /** Drops tokens issued for an email that could not be delivered. */
-export async function discardAuthTokens(purpose: TokenPurpose | 'code', email: string): Promise<void> {
+export async function discardAuthTokens(purpose: TokenPurpose, email: string): Promise<void> {
   await prisma.verificationToken.deleteMany({ where: { identifier: `${purpose}:${normalizeEmail(email)}` } }).catch(() => {});
 }
 
@@ -102,11 +46,19 @@ const env = (...names: string[]) => names.map((n) => (process.env[n] ?? '').trim
 
 type EmailProvider = { name: 'resend' | 'sendgrid'; key: string; from: string };
 
-/** A dedicated provider is used only when both its key and sender are set. */
+const resendKey = () => env('RESEND_API_KEY', 'AUTH_RESEND_KEY');
+
+/** Sender on a domain verified with the provider. A bare address gets the Nexus AI display name. */
+function sender(): string {
+  const from = env('RESET_FROM_EMAIL', 'AUTH_EMAIL_FROM', 'EMAIL_FROM', 'RESEND_FROM').replace(/^["']|["']$/g, '');
+  return from && !from.includes('<') ? `Nexus AI <${from}>` : from;
+}
+
+/** A provider is used only when both its key and sender are set. */
 export function emailProvider(): EmailProvider | null {
-  const from = env('AUTH_EMAIL_FROM', 'EMAIL_FROM', 'RESEND_FROM');
+  const from = sender();
   if (!from) return null;
-  const resend = env('RESEND_API_KEY', 'AUTH_RESEND_KEY');
+  const resend = resendKey();
   if (resend) return { name: 'resend', key: resend, from };
   const sendgrid = env('SENDGRID_API_KEY', 'AUTH_SENDGRID_KEY');
   if (sendgrid) return { name: 'sendgrid', key: sendgrid, from };
@@ -117,8 +69,9 @@ export function emailProvider(): EmailProvider | null {
 export const devEmailPreview = () => process.env.NODE_ENV !== 'production' && !process.env.VERCEL && !emailProvider();
 
 export function emailNotConfigured(): AuthFlowError {
+  const missing = [resendKey() ? '' : 'RESEND_API_KEY', sender() ? '' : 'RESET_FROM_EMAIL'].filter(Boolean);
   return new AuthFlowError(
-    'Supabase email is unavailable on this server: NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are both missing.',
+    `Email delivery is not configured on this server: ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} missing.`,
     'EMAIL_NOT_CONFIGURED',
     503,
   );
@@ -142,12 +95,12 @@ function providerFailure(provider: EmailProvider, status: number, detail: string
   );
 }
 
-async function deliver(provider: EmailProvider, to: string, subject: string, html: string): Promise<void> {
+async function deliver(provider: EmailProvider, to: string, subject: string, html: string, text: string): Promise<void> {
   let url: string;
   let body: unknown;
   if (provider.name === 'resend') {
     url = 'https://api.resend.com/emails';
-    body = { from: provider.from, to: [to], subject, html };
+    body = { from: provider.from, to: [to], subject, html, text };
   } else {
     url = 'https://api.sendgrid.com/v3/mail/send';
     const m = provider.from.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
@@ -155,7 +108,7 @@ async function deliver(provider: EmailProvider, to: string, subject: string, htm
       personalizations: [{ to: [{ email: to }] }],
       from: m ? { email: m[2], ...(m[1] ? { name: m[1].replace(/"/g, '') } : {}) } : { email: provider.from },
       subject,
-      content: [{ type: 'text/html', value: html }],
+      content: [{ type: 'text/plain', value: text }, { type: 'text/html', value: html }],
     };
   }
   let res: Response;
@@ -177,10 +130,11 @@ export async function sendAuthEmail(opts: { to: string; subject: string; heading
   assertEmailConfigured();
   const html = opts.code ? `
     <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #0f0f12; color: #e5e5ef; padding: 32px; border-radius: 12px;">
+      <p style="margin: 0 0 12px; font-size: 13px; font-weight: bold; letter-spacing: 2px; color: #a1a1b5;">NEXUS AI</p>
       <h2 style="color: #a78bfa; margin: 0 0 16px;">${opts.heading}</h2>
       <p style="line-height: 1.6;">${opts.intro}</p>
-      <p style="margin: 28px 0; font-size: 30px; letter-spacing: 6px; font-weight: bold; color: #fff; font-family: monospace;">${opts.code}</p>
-      <p style="font-size: 13px; color: #a1a1b5;">This code expires in ${opts.expiresIn} and can be used once. If you didn't request it, you can ignore this email — your password stays unchanged.</p>
+      <p style="margin: 28px 0; font-size: 34px; letter-spacing: 8px; font-weight: bold; color: #fff; font-family: monospace;">${opts.code}</p>
+      <p style="font-size: 13px; color: #a1a1b5;">This code expires in ${opts.expiresIn} and can be used once. Never share it. If you didn't request it, you can ignore this email — your password stays unchanged.</p>
     </div>` : `
     <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #0f0f12; color: #e5e5ef; padding: 32px; border-radius: 12px;">
       <h2 style="color: #a78bfa; margin: 0 0 16px;">${opts.heading}</h2>
@@ -191,9 +145,12 @@ export async function sendAuthEmail(opts: { to: string; subject: string; heading
       <p style="font-size: 13px; color: #a1a1b5;">This link expires in ${opts.expiresIn} and can be used once. If you didn't request it, you can ignore this email.</p>
       <p style="font-size: 12px; color: #71718a; word-break: break-all;">${opts.url}</p>
     </div>`;
+  const text = opts.code
+    ? `${opts.heading}\n\n${opts.intro}\n\n${opts.code}\n\nThis code expires in ${opts.expiresIn} and can be used once. Never share it. If you didn't request it, ignore this email.`
+    : `${opts.heading}\n\n${opts.intro}\n\n${opts.url}\n\nThis link expires in ${opts.expiresIn} and can be used once.`;
   const provider = emailProvider();
   if (provider) {
-    await deliver(provider, opts.to, opts.subject, html);
+    await deliver(provider, opts.to, opts.subject, html, text);
     return { delivered: true };
   }
   console.info(`[email] To ${opts.to}: ${opts.subject} (${html.length} chars)${opts.code ? ` code=${opts.code}` : ''}${opts.url ? ` ${opts.url}` : ''}`);

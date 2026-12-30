@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { strayRecoveryTarget } from '@/lib/recovery-shared';
 
 const EDGE = '#000';
 /** The intro video carries its own AAC audio track. */
@@ -91,8 +90,8 @@ export function StartupSplash({ onComplete }: Props) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const { pathname, search, hash } = window.location;
-    if (SKIP_PATHS.includes(pathname) || (pathname === '/magic-link' && /[?&](token|token_hash|code)=/.test(search)) || strayRecoveryTarget(pathname, search, hash) || /[#&](access_token|error_code)=/.test(hash)) {
+    const { pathname, search } = window.location;
+    if (SKIP_PATHS.includes(pathname) || (pathname === '/magic-link' && /[?&]token=/.test(search))) {
       finish();
       return;
     }

@@ -3,61 +3,49 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
-import { MailCheck, Wand2, KeyRound } from 'lucide-react';
+import { MailCheck, Wand2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { safeCallback } from '@/lib/entry-gate';
-import { authErrorMessage, postAuth, readAuthResponse } from '@/lib/auth-client';
-import { normalizeEmail, recoveryRedirectOptions } from '@/lib/recovery-shared';
-import { RecoveryLinkSent } from '@/components/auth/recovery-link';
+import { authErrorMessage, postAuth } from '@/lib/auth-client';
+import { normalizeEmail } from '@/lib/recovery-shared';
 
-function SentNotice({ email, what }: { email: string; what: string }) {
-  return (
-    <div className="space-y-4 text-center">
-      <div className="mx-auto h-12 w-12 rounded-full bg-primary/15 text-primary flex items-center justify-center">
-        <MailCheck className="h-6 w-6" />
-      </div>
-      <p className="text-sm text-muted-foreground">
-        If an account exists for <span className="font-medium text-foreground">{email}</span>, we&apos;ve sent {what}. Check your inbox (and spam folder).
-      </p>
-      <Link href="/login" className="inline-block text-sm font-medium text-primary hover:underline">Back to sign in</Link>
-    </div>
-  );
-}
-
-/** Request form shared by "forgot password" and "magic link". */
-export function EmailRequestForm({ kind, callbackUrl }: { kind: 'reset' | 'magic'; callbackUrl?: string }) {
+/** Request form for a one-time sign-in link. */
+export function MagicLinkRequestForm({ callbackUrl }: { callbackUrl?: string }) {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
-  const [pasteLink, setPasteLink] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const data = await postAuth(kind === 'reset' ? '/api/account/forgot-password' : '/api/account/magic-link', { email: normalizeEmail(email), callbackUrl: safeCallback(callbackUrl), ...recoveryRedirectOptions() }, 'Could not send the email');
-      setPasteLink(data?.mode === 'link');
+      await postAuth('/api/account/magic-link', { email: normalizeEmail(email), callbackUrl: safeCallback(callbackUrl) }, 'Could not send the email');
       setSent(true);
     } catch (err: any) {
-      console.error(`${kind} request failed:`, err);
+      console.error('Magic link request failed:', err);
       setError(authErrorMessage(err, 'Could not send the email'));
     } finally {
       setLoading(false);
     }
   }
 
-  if (sent && pasteLink) {
+  if (sent) {
     return (
-      <RecoveryLinkSent email={email} callbackUrl={callbackUrl}>
-        <Link href="/login" className="block text-center text-sm font-medium text-primary hover:underline">Back to sign in</Link>
-      </RecoveryLinkSent>
+      <div className="space-y-4 text-center">
+        <div className="mx-auto h-12 w-12 rounded-full bg-primary/15 text-primary flex items-center justify-center">
+          <MailCheck className="h-6 w-6" />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          If an account exists for <span className="font-medium text-foreground">{normalizeEmail(email)}</span>, we&apos;ve sent a one-time sign-in link (valid for 15 minutes). Check your inbox (and spam folder).
+        </p>
+        <Link href="/login" className="inline-block text-sm font-medium text-primary hover:underline">Back to sign in</Link>
+      </div>
     );
   }
-  if (sent) return <SentNotice email={normalizeEmail(email)} what={kind === 'reset' ? 'a password reset link (valid for 1 hour)' : 'a one-time sign-in link (valid for 15 minutes)'} />;
 
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -67,99 +55,13 @@ export function EmailRequestForm({ kind, callbackUrl }: { kind: 'reset' | 'magic
       </div>
       {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
       <Button type="submit" className="w-full" loading={loading}>
-        {kind === 'reset' ? <><KeyRound className="h-4 w-4 mr-2" />Send reset link</> : <><Wand2 className="h-4 w-4 mr-2" />Email me a sign-in link</>}
+        <Wand2 className="h-4 w-4 mr-2" />Email me a sign-in link
       </Button>
       <p className="text-center text-sm text-muted-foreground">
-        {kind === 'reset' ? (
-          <Link href="/magic-link" className="font-medium text-primary hover:underline">Sign in with a magic link instead</Link>
-        ) : (
-          <Link href="/forgot-password" className="font-medium text-primary hover:underline">Reset your password instead</Link>
-        )}
+        <Link href="/forgot-password" className="font-medium text-primary hover:underline">Reset your password instead</Link>
         {' · '}
         <Link href="/login" className="hover:underline">Back to sign in</Link>
       </p>
-    </form>
-  );
-}
-
-export function ResetPasswordForm({ token, callbackUrl }: { token: string; callbackUrl?: string }) {
-  const [valid, setValid] = useState<boolean | null>(token ? null : false);
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [checkError, setCheckError] = useState('');
-  const [signInError, setSignInError] = useState('');
-  const [tokenSeen, setTokenSeen] = useState(token);
-  if (tokenSeen !== token) {
-    setTokenSeen(token);
-    setValid(token ? null : false);
-  }
-
-  useEffect(() => {
-    if (!token) return;
-    let cancel = false;
-    fetch(`/api/account/reset-password?token=${encodeURIComponent(token)}`)
-      .then((r) => readAuthResponse<{ valid?: boolean }>(r, 'Could not check this reset link'))
-      .then((d) => { if (!cancel) { setCheckError(''); setValid(!!d?.valid); } })
-      .catch((err) => { if (!cancel) { setCheckError(authErrorMessage(err, 'Could not check this reset link')); setValid(false); } });
-    return () => { cancel = true; };
-  }, [token]);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError('');
-    if (password !== confirm) { setError('Passwords do not match.'); return; }
-    setLoading(true);
-    try {
-      const data = await postAuth('/api/account/reset-password', { token, password }, 'Could not reset password');
-      let reason = 'no response from the server';
-      const result = await signIn('credentials', { email: normalizeEmail(data.email), password, redirect: false }).catch((err) => {
-        reason = authErrorMessage(err, reason);
-        return null;
-      });
-      if (result && !result.error) {
-        window.location.href = safeCallback(callbackUrl);
-        return;
-      }
-      setSignInError(`Your password was updated, but automatic sign-in failed (${result?.code || result?.error || reason}).`);
-    } catch (err: any) {
-      console.error('Password reset failed:', err);
-      setError(authErrorMessage(err, 'Could not reset password'));
-      setLoading(false);
-    }
-  }
-
-  if (signInError) {
-    return (
-      <div className="space-y-3 text-center">
-        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{signInError}</p>
-        <Link href="/login" className="text-sm font-medium text-primary hover:underline">Sign in with your new password</Link>
-      </div>
-    );
-  }
-  if (valid === null) return <p className="text-center text-sm text-muted-foreground">Checking your link…</p>;
-  if (!valid) {
-    return (
-      <div className="space-y-3 text-center">
-        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{checkError || 'This reset link is invalid or has expired.'}</p>
-        <Link href="/forgot-password" className="text-sm font-medium text-primary hover:underline">Request a new link</Link>
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={submit} className="space-y-4">
-      <div className="space-y-1.5">
-        <Label htmlFor="new-password">New password</Label>
-        <Input id="new-password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete="new-password" />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="confirm-password">Confirm password</Label>
-        <Input id="confirm-password" type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-      </div>
-      {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
-      <Button type="submit" className="w-full" loading={loading}>Save new password &amp; sign in</Button>
     </form>
   );
 }

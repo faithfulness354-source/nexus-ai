@@ -1,137 +1,161 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { toast } from 'sonner';
-import { ArrowLeft, KeyRound, MailCheck } from 'lucide-react';
+import { ArrowLeft, KeyRound } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { safeCallback } from '@/lib/entry-gate';
 import { authErrorMessage, postAuth } from '@/lib/auth-client';
-import { normalizeEmail, recoveryRedirectOptions } from '@/lib/recovery-shared';
-import { RecoveryLinkSent } from '@/components/auth/recovery-link';
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, RESET_CODE_LENGTH, RESET_CODE_TTL_MINUTES, RESET_RESEND_SECONDS, isResetCode, normalizeEmail } from '@/lib/recovery-shared';
 
-const post = (body: Record<string, string>) => postAuth('/api/account/quick-reset', body, 'Password reset failed');
-/** Inline "Reset Password" view of the Sign In form: email + new password + confirm, then the emailed code. */
-export function ResetPasswordInline({ initialEmail, target, onBack }: { initialEmail: string; target: string; onBack: () => void }) {
+type Props = { initialEmail?: string; target?: string; onBack?: () => void };
+
+/** Password reset with an emailed six-digit code. Used inside the Sign In form and on /forgot-password. */
+export function ResetPasswordInline({ initialEmail = '', target, onBack }: Props) {
   const [email, setEmail] = useState(initialEmail);
+  const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
-  const [linkSent, setLinkSent] = useState(false);
+  const [sentTo, setSentTo] = useState('');
   const [previewCode, setPreviewCode] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [signInError, setSignInError] = useState('');
+  const emailRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const address = normalizeEmail(email);
+  const waiting = cooldown > 0 && sentTo === address;
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
 
   async function sendCode() {
-    const data = await post({ step: 'request', email: normalizeEmail(email), callbackUrl: target, ...recoveryRedirectOptions() });
-    if (data?.mode === 'link') {
-      setLinkSent(true);
-      return;
+    if (sending || waiting || !emailRef.current?.reportValidity()) return;
+    setError('');
+    setSending(true);
+    try {
+      const data = await postAuth<{ resendInSeconds?: number; previewCode?: string }>('/api/auth/request-reset', { email: address }, 'Could not send the reset code');
+      setSentTo(address);
+      setCooldown(data.resendInSeconds ?? RESET_RESEND_SECONDS);
+      setPreviewCode(data.previewCode ?? '');
+      setCode('');
+      codeRef.current?.focus();
+    } catch (err) {
+      console.error('Reset code request failed:', err);
+      setError(authErrorMessage(err, 'Could not send the reset code'));
+    } finally {
+      setSending(false);
     }
-    setCodeSent(true);
-    if (data?.previewCode) {
-      setPreviewCode(String(data.previewCode));
-      setCode(String(data.previewCode));
-      toast.success('Email is not set up on this server. Your reset code is shown below.');
-      return;
-    }
-    setPreviewCode('');
-    toast.success('Reset code sent — check your inbox.');
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     setError('');
-    if (password.length < 8) return setError('Password must be at least 8 characters.');
+    if (!code && sentTo !== address) return setError('Select "Send code" to get a code by email, then enter it here.');
+    if (!isResetCode(code)) return setError(`Enter the ${RESET_CODE_LENGTH}-digit code from your email.`);
+    if (password.length < MIN_PASSWORD_LENGTH) return setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
     if (password !== confirm) return setError('Passwords do not match.');
-    setLoading(true);
+    setSaving(true);
     try {
-      if (!codeSent) {
-        await sendCode();
-        setLoading(false);
+      const data = await postAuth<{ email: string; admin?: boolean }>('/api/auth/verify-reset', { email: address, code, password }, 'Could not reset the password');
+      let reason = 'no response from the server';
+      const result = await signIn('credentials', { email: normalizeEmail(data.email), password, redirect: false }).catch((err) => {
+        reason = authErrorMessage(err, reason);
+        return null;
+      });
+      if (!result || result.error) {
+        setSignInError(`Your password was updated, but automatic sign-in failed (${result?.error || reason}).`);
         return;
       }
-      const data = await post({ step: 'confirm', email: normalizeEmail(email), code, password });
-      const result = await signIn('credentials', { email: normalizeEmail(email), password, redirect: false }).catch(() => null);
-      if (!result || result.error) throw new Error(`Password updated, but sign-in failed${result?.error ? ` (${result.error})` : ''}. Please sign in manually.`);
-      toast.success(data?.admin ? 'Password updated — welcome back, Creator Admin.' : 'Password updated — you are signed in.');
-      window.location.href = target;
-    } catch (err: any) {
+      toast.success(data.admin ? 'Password updated — welcome back, Creator Admin.' : 'Password updated — you are signed in.');
+      window.location.href = safeCallback(target);
+    } catch (err) {
       console.error('Password reset failed:', err);
-      setError(authErrorMessage(err, 'Password reset failed'));
-      setLoading(false);
+      setError(authErrorMessage(err, 'Could not reset the password'));
+      setSaving(false);
     }
   }
 
-  async function resend() {
-    setError('');
-    try {
-      await sendCode();
-    } catch (err: any) {
-      console.error('Resend code failed:', err);
-      setError(authErrorMessage(err, 'Could not resend the code'));
-    }
-  }
+  const back = onBack ? (
+    <button type="button" onClick={onBack} className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <ArrowLeft className="h-4 w-4" />Back to Sign In
+    </button>
+  ) : (
+    <Link href="/login" className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <ArrowLeft className="h-4 w-4" />Back to Sign In
+    </Link>
+  );
 
-  if (linkSent) {
+  if (signInError) {
     return (
-      <RecoveryLinkSent email={email} callbackUrl={target} password={password}>
-        <button type="button" onClick={onBack} className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" />Back to Sign In
-        </button>
-      </RecoveryLinkSent>
+      <div className="space-y-4">
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{signInError} Sign in with your new password.</p>
+        {back}
+      </div>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="flex items-center gap-2">
-        <KeyRound className="h-5 w-5 text-primary" />
-        <h2 className="text-base font-semibold">Reset Password</h2>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Choose a new password. Your old password is not needed — we&apos;ll email you to confirm it&apos;s you.
-      </p>
+      {onBack && (
+        <>
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-5 w-5 text-primary" />
+            <h2 className="text-base font-semibold">Reset Password</h2>
+          </div>
+          <p className="text-sm text-muted-foreground">We&apos;ll email you a {RESET_CODE_LENGTH}-digit code. Enter it below with your new password.</p>
+        </>
+      )}
       <div className="space-y-1.5">
         <Label htmlFor="reset-email">Email</Label>
-        <Input id="reset-email" type="email" required disabled={codeSent} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="reset-new">New Password</Label>
-        <Input id="reset-new" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete="new-password" />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="reset-confirm">Confirm New Password</Label>
-        <Input id="reset-confirm" type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Repeat the new password" autoComplete="new-password" />
-      </div>
-      {codeSent && (
-        <div className="space-y-1.5">
-          <Label htmlFor="reset-code" className="flex items-center gap-1.5"><MailCheck className="h-4 w-4 text-primary" />Code from your email</Label>
-          <Input
-            id="reset-code"
-            required
-            autoFocus
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="8-character code"
-            autoComplete="one-time-code"
-            className="font-mono tracking-[0.3em] uppercase"
-          />
-          <p className="text-xs text-muted-foreground">
-            Sent to {email} if the account exists. Valid for 15 minutes.{' '}
-            <button type="button" onClick={resend} className="font-medium text-primary hover:underline">Resend</button>
-          </p>
+        <div className="flex gap-2">
+          <Input ref={emailRef} id="reset-email" name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !code) { e.preventDefault(); void sendCode(); } }} placeholder="you@example.com" autoComplete="email" className="min-w-0 flex-1" />
+          <Button type="button" variant="outline" onClick={sendCode} loading={sending} disabled={waiting} className="shrink-0">
+            {waiting ? `Resend in ${cooldown}s` : sentTo && sentTo === address ? 'Resend code' : 'Send code'}
+          </Button>
         </div>
-      )}
+        {sentTo && sentTo === address && (
+          <p className="text-xs text-muted-foreground" role="status">
+            If an account exists for {sentTo}, a code is on its way. It expires in {RESET_CODE_TTL_MINUTES} minutes. Check your spam folder too.
+            {previewCode && <> Development code: <span className="font-mono text-foreground">{previewCode}</span></>}
+          </p>
+        )}
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="reset-code">{RESET_CODE_LENGTH}-digit code</Label>
+        <Input
+          ref={codeRef}
+          id="reset-code"
+          name="code"
+          inputMode="numeric"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, RESET_CODE_LENGTH))}
+          placeholder="000000"
+          autoComplete="one-time-code"
+          className="text-center font-mono text-lg tracking-[0.4em]"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="reset-new">New password</Label>
+        <Input id="reset-new" name="password" type="password" maxLength={MAX_PASSWORD_LENGTH} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="reset-confirm">Confirm new password</Label>
+        <Input id="reset-confirm" name="confirm" type="password" maxLength={MAX_PASSWORD_LENGTH} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Repeat the new password" autoComplete="new-password" />
+      </div>
       {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
-      <Button type="submit" className="w-full" loading={loading}>
-        {codeSent ? 'Reset Password & Sign In' : 'Send Reset Email'}
-      </Button>
-      <button type="button" onClick={onBack} className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" />Back to Sign In
-      </button>
+      <Button type="submit" className="w-full" loading={saving}>Reset Password &amp; Sign In</Button>
+      {back}
     </form>
   );
 }

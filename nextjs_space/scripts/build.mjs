@@ -16,8 +16,14 @@ if (production) {
   }
 }
 
-// Recovery links always use the production callback; flag stale local URLs in the build log.
 if (production) {
+  const unset = [
+    process.env.RESEND_API_KEY?.trim() || process.env.AUTH_RESEND_KEY?.trim() ? '' : 'RESEND_API_KEY',
+    ['RESET_FROM_EMAIL', 'AUTH_EMAIL_FROM', 'EMAIL_FROM', 'RESEND_FROM'].some((n) => process.env[n]?.trim()) ? '' : 'RESET_FROM_EMAIL',
+  ].filter(Boolean);
+  if (unset.length) console.error(`[auth] ${unset.join(' and ')} not set. Password reset codes cannot be emailed until this is configured.`);
+
+  // Flag stale local URLs in the build log.
   for (const name of ['NEXT_PUBLIC_SITE_URL', 'AUTH_URL', 'NEXTAUTH_URL']) {
     const value = process.env[name]?.trim() || '';
     if (/(^|\/\/|@)(localhost|127\.0\.0\.1)(:|\/|$)/i.test(value)) {

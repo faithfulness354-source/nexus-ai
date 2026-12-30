@@ -1,12 +1,14 @@
 import { AuthLayout } from '@/components/layouts/auth-layout';
-import { EmailRequestForm } from '@/components/auth/recovery-forms';
+import { ResetPasswordInline } from '@/components/auth/reset-password-inline';
+import { safeCallback } from '@/lib/entry-gate';
 
 export const metadata = { title: 'Forgot password · NexusAI' };
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
+  const { callbackUrl } = await searchParams;
   return (
-    <AuthLayout title="Forgot your password?" description="Enter your email and we'll send you a secure link to choose a new one.">
-      <EmailRequestForm kind="reset" />
+    <AuthLayout title="Forgot your password?" description="We'll email you a 6-digit code. Enter it below with your new password.">
+      <ResetPasswordInline target={safeCallback(callbackUrl)} />
     </AuthLayout>
   );
 }

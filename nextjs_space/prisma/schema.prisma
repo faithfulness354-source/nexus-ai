@@ -368,6 +368,20 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+/// Six-digit password reset code, one row per email. Created on demand by lib/password-reset.ts.
+model PasswordResetCode {
+  email       String    @id
+  /// HMAC of the email and code. The code itself is never stored.
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  usedAt      DateTime?
+  sentAt      DateTime
+  /// Codes issued in the current rate-limit window.
+  sendCount   Int       @default(1)
+  windowStart DateTime
+}
+
 /// Processed payment webhook event ids (idempotency; PayPal now, legacy Stripe rows kept).
 model StripeEvent {
   id        String   @id

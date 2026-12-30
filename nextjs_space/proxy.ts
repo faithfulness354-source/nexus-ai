@@ -3,7 +3,6 @@ import type { NextRequest } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
 import { ENTRY_GATE_PATH, isPublicPage, withCallback } from '@/lib/entry-gate';
-import { strayRecoveryTarget } from '@/lib/recovery-shared';
 
 const OPEN_API = [
   '/api/auth',
@@ -15,7 +14,6 @@ const OPEN_API = [
   '/api/cron',
   '/api/account/magic-link',
   '/api/account/forgot-password',
-  '/api/account/reset-password',
   '/api/account/quick-reset',
   '/api/webhooks',
 ];
@@ -51,8 +49,6 @@ function gateRedirect(request: NextRequest, target: string) {
 /** Hard entry gate: app pages render only for a signed-in account that accepted the 18+ Terms. */
 async function gatePage(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const recovery = strayRecoveryTarget(pathname, search);
-  if (recovery) return gateRedirect(request, recovery);
   if (isPublicPage(pathname)) return NextResponse.next();
   const back = `${pathname}${search}`;
 
