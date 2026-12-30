@@ -10,11 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Wand2, KeyRound } from 'lucide-react';
 import { ResetPasswordInline } from '@/components/auth/reset-password-inline';
-
-/** Only allow same-site relative redirects. */
-function safeCallback(url?: string | null) {
-  return url && url.startsWith('/') && !url.startsWith('//') ? url : '/';
-}
+import { safeCallback } from '@/lib/entry-gate';
 
 export function AuthForm({ mode, callbackUrl }: { mode: 'login' | 'signup'; callbackUrl?: string }) {
   const [name, setName] = useState('');

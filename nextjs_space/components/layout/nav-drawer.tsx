@@ -108,9 +108,10 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
         </div>
 
         {/* Profile */}
+        {persona ? (
         <div className="mx-3 mb-3 rounded-xl bg-secondary/60 p-3 flex items-center gap-3">
           <div className="h-10 w-10 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center shrink-0">
-            {(persona[0] ?? 'Y').toUpperCase()}
+            {persona[0].toUpperCase()}
           </div>
           {editingName ? (
             <form className="flex-1 flex items-center gap-1 min-w-0" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
@@ -130,7 +131,7 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
               <p className="text-sm font-semibold truncate">{persona}</p>
               <button
                 type="button"
-                onClick={() => { setDraftName(persona === 'You' ? '' : persona); setEditingName(true); }}
+                onClick={() => { setDraftName(persona); setEditingName(true); }}
                 className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1"
               >
                 <Pencil className="h-3 w-3" /> Edit persona name
@@ -138,6 +139,11 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
             </div>
           )}
         </div>
+        ) : (
+          <Link href="/login" onClick={onClose} className="mx-3 mb-3 rounded-xl bg-secondary/60 p-3 text-sm font-semibold text-primary">
+            Sign in
+          </Link>
+        )}
 
         <nav className="px-3 space-y-0.5">
           {NAV.map(({ href, label, icon: Icon }) => (

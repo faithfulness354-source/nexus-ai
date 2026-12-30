@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
+import { ENTRY_GATE_PATH, isPublicPage, withCallback } from '@/lib/entry-gate';
 
 const OPEN_API = [
   '/api/auth',
@@ -40,7 +41,44 @@ function corsHeaders(origin: string): Headers {
   return headers;
 }
 
+function gateRedirect(request: NextRequest, target: string) {
+  const response = NextResponse.redirect(new URL(target, request.url));
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
+}
+
+/** Hard entry gate: app pages render only for a signed-in account that accepted the 18+ Terms. */
+async function gatePage(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  if (isPublicPage(pathname)) return NextResponse.next();
+  const back = `${pathname}${search}`;
+
+  let id: string | undefined;
+  try {
+    id = (await auth())?.user?.id;
+  } catch (error) {
+    console.warn(`Entry gate session check failed: ${error instanceof Error ? error.message : 'unknown'}`);
+  }
+  if (!id) return gateRedirect(request, withCallback('/login', back));
+
+  try {
+    const user = await prisma.user.findUnique({ where: { id }, select: { termsAcceptedAt: true } });
+    // A session for a deleted account also lands on the gate page, which offers sign-out.
+    if (!user?.termsAcceptedAt) return gateRedirect(request, withCallback(ENTRY_GATE_PATH, back));
+  } catch (error) {
+    console.error(`Entry gate terms check failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    return new NextResponse('Nexus AI could not verify your account right now. Please refresh in a moment.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '10' },
+    });
+  }
+  return NextResponse.next();
+}
+
 export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  if (pathname !== '/api' && !pathname.startsWith('/api/')) return gatePage(request);
+
   // HARD GUARD: NEVER MODIFY OR STRIP IS_ADMIN PERMISSION CHECKS
   const requestHeaders = new Headers(request.headers);
   const bearer = requestHeaders.get('authorization') ?? '';
@@ -95,4 +133,10 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/api/:path*'] };
+export const config = {
+  matcher: [
+    '/api/:path*',
+    // Every page. Build output and public/ assets are excluded.
+    '/((?!api/|_next/|__nextjs|audio/|fonts/|media/|nexus_assets/|splash/|uploads/|favicon\\.svg$|favicon\\.ico$|og-image\\.png$|robots\\.txt$|sitemap\\.xml$).*)',
+  ],
+};

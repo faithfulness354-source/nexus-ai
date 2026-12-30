@@ -7,10 +7,8 @@ import { MailCheck, Wand2, KeyRound } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-
-function safeCallback(url?: string | null) {
-  return url && url.startsWith('/') && !url.startsWith('//') ? url : '/';
-}
+import { safeCallback } from '@/lib/entry-gate';
+import { authErrorMessage, postAuth, readAuthResponse } from '@/lib/auth-client';
 
 function SentNotice({ email, what }: { email: string; what: string }) {
   return (
@@ -38,17 +36,11 @@ export function EmailRequestForm({ kind, callbackUrl }: { kind: 'reset' | 'magic
     setError('');
     setLoading(true);
     try {
-      const res = await fetch(kind === 'reset' ? '/api/account/forgot-password' : '/api/account/magic-link', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, callbackUrl: safeCallback(callbackUrl) }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error ?? 'Something went wrong');
+      await postAuth(kind === 'reset' ? '/api/account/forgot-password' : '/api/account/magic-link', { email, callbackUrl: safeCallback(callbackUrl) }, 'Could not send the email');
       setSent(true);
     } catch (err: any) {
       console.error(`${kind} request failed:`, err);
-      setError(err?.message ?? 'Something went wrong');
+      setError(authErrorMessage(err, 'Could not send the email'));
     } finally {
       setLoading(false);
     }
@@ -79,12 +71,13 @@ export function EmailRequestForm({ kind, callbackUrl }: { kind: 'reset' | 'magic
   );
 }
 
-export function ResetPasswordForm({ token }: { token: string }) {
+export function ResetPasswordForm({ token, callbackUrl }: { token: string; callbackUrl?: string }) {
   const [valid, setValid] = useState<boolean | null>(token ? null : false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [checkError, setCheckError] = useState('');
   const [tokenSeen, setTokenSeen] = useState(token);
   if (tokenSeen !== token) {
     setTokenSeen(token);
@@ -95,9 +88,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
     if (!token) return;
     let cancel = false;
     fetch(`/api/account/reset-password?token=${encodeURIComponent(token)}`)
-      .then((r) => r.json())
-      .then((d) => { if (!cancel) setValid(!!d?.valid); })
-      .catch(() => { if (!cancel) setValid(false); });
+      .then((r) => readAuthResponse<{ valid?: boolean }>(r, 'Could not check this reset link'))
+      .then((d) => { if (!cancel) { setCheckError(''); setValid(!!d?.valid); } })
+      .catch((err) => { if (!cancel) { setCheckError(authErrorMessage(err, 'Could not check this reset link')); setValid(false); } });
     return () => { cancel = true; };
   }, [token]);
 
@@ -107,18 +100,12 @@ export function ResetPasswordForm({ token }: { token: string }) {
     if (password !== confirm) { setError('Passwords do not match.'); return; }
     setLoading(true);
     try {
-      const res = await fetch('/api/account/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error ?? 'Could not reset password');
-      const result = await signIn('credentials', { email: data.email, password, redirect: false });
-      window.location.href = result && !result.error ? '/' : '/login';
+      const data = await postAuth('/api/account/reset-password', { token, password }, 'Could not reset password');
+      const result = await signIn('credentials', { email: data.email, password, redirect: false }).catch(() => null);
+      window.location.href = result && !result.error ? safeCallback(callbackUrl) : '/login';
     } catch (err: any) {
       console.error('Password reset failed:', err);
-      setError(err?.message ?? 'Could not reset password');
+      setError(authErrorMessage(err, 'Could not reset password'));
       setLoading(false);
     }
   }
@@ -127,7 +114,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (!valid) {
     return (
       <div className="space-y-3 text-center">
-        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">This reset link is invalid or has expired.</p>
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{checkError || 'This reset link is invalid or has expired.'}</p>
         <Link href="/forgot-password" className="text-sm font-medium text-primary hover:underline">Request a new link</Link>
       </div>
     );
@@ -159,12 +146,13 @@ export function MagicLinkSignIn({ token, callbackUrl }: { token: string; callbac
     started.current = true;
     signIn('magic-link', { token, redirect: false })
       .then((result) => {
+        if (result?.error && result.error !== 'CredentialsSignin') throw new Error(`Sign-in failed (${result.error}). Request a new link or try again shortly.`);
         if (!result || result.error) throw new Error('This sign-in link is invalid or has expired.');
         window.location.href = safeCallback(callbackUrl);
       })
       .catch((err: any) => {
         console.error('Magic link sign-in failed:', err);
-        setError(err?.message ?? 'Sign-in failed');
+        setError(authErrorMessage(err, 'Sign-in failed'));
       });
   }, [token, callbackUrl]);
 
@@ -173,6 +161,33 @@ export function MagicLinkSignIn({ token, callbackUrl }: { token: string; callbac
     <div className="space-y-3 text-center">
       <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
       <Link href="/magic-link" className="text-sm font-medium text-primary hover:underline">Send a new link</Link>
+    </div>
+  );
+}
+
+/** Lands from a Supabase-delivered link and swaps its code for a Nexus token. */
+export function RecoveryCallback({ kind, flow, code, callbackUrl, linkError }: { kind: 'reset' | 'magic'; flow: string; code: string; callbackUrl?: string; linkError?: string }) {
+  const [token, setToken] = useState('');
+  const [error, setError] = useState(linkError || (code ? '' : 'This link is incomplete or has expired.'));
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current || !code || linkError) return;
+    started.current = true;
+    postAuth<{ token: string }>('/api/account/reset-password/callback', { flow, code }, 'Could not verify this link')
+      .then((data) => {
+        window.history.replaceState(null, '', window.location.pathname);
+        setToken(data.token);
+      })
+      .catch((err) => setError(authErrorMessage(err, 'Could not verify this link')));
+  }, [flow, code, linkError]);
+
+  if (token) return kind === 'reset' ? <ResetPasswordForm token={token} callbackUrl={callbackUrl} /> : <MagicLinkSignIn token={token} callbackUrl={callbackUrl} />;
+  if (!error) return <p className="text-center text-sm text-muted-foreground">Checking your link…</p>;
+  return (
+    <div className="space-y-3 text-center">
+      <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>
+      <Link href={kind === 'reset' ? '/forgot-password' : '/magic-link'} className="text-sm font-medium text-primary hover:underline">Request a new link</Link>
     </div>
   );
 }

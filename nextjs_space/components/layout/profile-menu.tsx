@@ -25,6 +25,14 @@ export function ProfileMenu({ onOpenDrawer }: { onOpenDrawer: () => void }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showImage = !!avatarUrl && failedUrl !== avatarUrl;
 
+  if (!session?.user) {
+    return (
+      <Link href="/login" className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground">
+        <LogIn className="h-4 w-4" /> Sign in
+      </Link>
+    );
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -42,7 +50,7 @@ export function ProfileMenu({ onOpenDrawer }: { onOpenDrawer: () => void }) {
               onError={() => setFailedUrl(avatarUrl)}
             />
           ) : (
-            (persona[0] ?? 'Y').toUpperCase()
+            (persona[0] ?? email?.[0] ?? '').toUpperCase() || <UserRound className="h-4 w-4" />
           )}
         </button>
       </DropdownMenuTrigger>
@@ -112,15 +120,9 @@ export function ProfileMenu({ onOpenDrawer }: { onOpenDrawer: () => void }) {
           </>
         )}
         <DropdownMenuSeparator />
-        {session?.user ? (
-          <DropdownMenuItem onSelect={() => signOut({ redirectTo: '/login' })}>
-            <LogOut className="h-4 w-4 mr-2" /> Sign out
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem asChild>
-            <Link href="/login"><LogIn className="h-4 w-4 mr-2" /> Sign in</Link>
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem onSelect={() => signOut({ redirectTo: '/login' })}>
+          <LogOut className="h-4 w-4 mr-2" /> Sign out
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

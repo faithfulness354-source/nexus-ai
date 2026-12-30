@@ -1,18 +1,38 @@
 import 'server-only';
 import { PrismaClient } from '@prisma/client';
+import { USER_COLUMN_STATEMENTS, isMissingUserColumn } from '@/lib/user-columns';
 
 const SLOW_QUERY_MS = 800;
-const CLIENT_BUILD = 2;
+const CLIENT_BUILD = 3;
 
 function createRealClient() {
-  return new PrismaClient().$extends({
+  const base = new PrismaClient();
+  let userColumns: Promise<void> | null = null;
+  const healUserColumns = () => {
+    userColumns ??= (async () => {
+      for (const statement of USER_COLUMN_STATEMENTS) await base.$executeRawUnsafe(statement);
+      console.warn('[prisma] added missing SubscribeStar columns to nexus."User"');
+    })().catch((error) => {
+      userColumns = null;
+      throw error;
+    });
+    return userColumns;
+  };
+  return base.$extends({
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
           if (model === 'MaintenanceLog') return query(args);
           const started = Date.now();
           try {
-            const result = await query(args);
+            const result = await query(args).catch(async (error: unknown) => {
+              if (!isMissingUserColumn(error)) throw error;
+              await healUserColumns().catch((healError) => {
+                console.error('[prisma] User column repair failed:', healError instanceof Error ? healError.message : healError);
+                throw error;
+              });
+              return query(args);
+            });
             const durationMs = Date.now() - started;
             if (durationMs >= SLOW_QUERY_MS) {
               void import('@/lib/logger').then(({ logEvent }) => logEvent({

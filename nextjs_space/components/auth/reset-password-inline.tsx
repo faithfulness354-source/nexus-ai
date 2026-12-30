@@ -7,18 +7,9 @@ import { ArrowLeft, KeyRound, MailCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { authErrorMessage, postAuth } from '@/lib/auth-client';
 
-async function post(body: Record<string, string>) {
-  const res = await fetch('/api/account/quick-reset', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error ?? 'Something went wrong');
-  return data;
-}
-
+const post = (body: Record<string, string>) => postAuth('/api/account/quick-reset', body, 'Password reset failed');
 /** Inline "Reset Password" view of the Sign In form: email + new password + confirm, then the emailed code. */
 export function ResetPasswordInline({ initialEmail, target, onBack }: { initialEmail: string; target: string; onBack: () => void }) {
   const [email, setEmail] = useState(initialEmail);
@@ -26,12 +17,17 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
   const [confirm, setConfirm] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
   const [previewCode, setPreviewCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   async function sendCode() {
-    const data = await post({ step: 'request', email });
+    const data = await post({ step: 'request', email, callbackUrl: target });
+    if (data?.mode === 'link') {
+      setLinkSent(true);
+      return;
+    }
     setCodeSent(true);
     if (data?.previewCode) {
       setPreviewCode(String(data.previewCode));
@@ -56,14 +52,13 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
         return;
       }
       const data = await post({ step: 'confirm', email, code, password });
-      const result = await signIn('credentials', { email: email.trim().toLowerCase(), password, redirect: false });
-      if (!result || result.error) throw new Error('Password updated, but sign-in failed. Please sign in manually.');
+      const result = await signIn('credentials', { email: email.trim().toLowerCase(), password, redirect: false }).catch(() => null);
+      if (!result || result.error) throw new Error(`Password updated, but sign-in failed${result?.error ? ` (${result.error})` : ''}. Please sign in manually.`);
       toast.success(data?.admin ? 'Password updated — welcome back, Creator Admin.' : 'Password updated — you are signed in.');
       window.location.href = target;
     } catch (err: any) {
       console.error('Password reset failed:', err);
-      const message = err?.message ?? 'Something went wrong';
-      setError(message === 'Failed to fetch' ? 'This page cannot reach the Nexus server. Open https://nexus-ai-navy-xi.vercel.app/login.' : message);
+      setError(authErrorMessage(err, 'Password reset failed'));
       setLoading(false);
     }
   }
@@ -74,9 +69,24 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
       await sendCode();
     } catch (err: any) {
       console.error('Resend code failed:', err);
-      const message = err?.message ?? 'Could not resend the code';
-      setError(message === 'Failed to fetch' ? 'This page cannot reach the Nexus server. Open https://nexus-ai-navy-xi.vercel.app/login.' : message);
+      setError(authErrorMessage(err, 'Could not resend the code'));
     }
+  }
+
+  if (linkSent) {
+    return (
+      <div className="space-y-4 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
+          <MailCheck className="h-6 w-6" />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          If an account exists for <span className="font-medium text-foreground">{email}</span>, we&apos;ve emailed a reset link. Open it to finish choosing your new password.
+        </p>
+        <button type="button" onClick={onBack} className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" />Back to Sign In
+        </button>
+      </div>
+    );
   }
 
   return (

@@ -7,7 +7,7 @@ import { supabaseBrowser } from '@/lib/supabase/browser';
 import { terms } from '@/src/content/legal/terms';
 import type { LegalBlock } from '@/src/content/legal/types';
 
-type Props = { onAccepted: () => void };
+type Props = { onAccepted: () => void; onDecline?: () => void };
 
 function plain(text: string): string {
   return text.replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1');
@@ -24,7 +24,7 @@ function Block({ block }: { block: LegalBlock }) {
   return <p>{plain(block.text)}</p>;
 }
 
-export function TermsOfServiceModal({ onAccepted }: Props) {
+export function TermsOfServiceModal({ onAccepted, onDecline }: Props) {
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -53,7 +53,8 @@ export function TermsOfServiceModal({ onAccepted }: Props) {
             terms_accepted_at: stamp,
           })
           .eq('id', session.user.id);
-        if (error) throw new Error(error.message);
+        // The server already recorded acceptance; a failed cloud mirror must not trap the user here.
+        if (error) console.warn('Profile terms sync failed:', error.message);
       }
       setError('');
       onAccepted();
@@ -98,6 +99,11 @@ export function TermsOfServiceModal({ onAccepted }: Props) {
           <Button type="button" className="w-full" disabled={!checked || saving} loading={saving} onClick={() => void accept()}>
             Accept & Continue
           </Button>
+          {onDecline ? (
+            <Button type="button" variant="ghost" className="w-full" disabled={saving} onClick={onDecline}>
+              Decline & sign out
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

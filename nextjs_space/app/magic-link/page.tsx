@@ -1,14 +1,23 @@
 import { AuthLayout } from '@/components/layouts/auth-layout';
-import { EmailRequestForm, MagicLinkSignIn } from '@/components/auth/recovery-forms';
+import { EmailRequestForm, MagicLinkSignIn, RecoveryCallback } from '@/components/auth/recovery-forms';
+import { safeCallback } from '@/lib/entry-gate';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MagicLinkPage({ searchParams }: { searchParams: Promise<{ token?: string; callbackUrl?: string }> }) {
-  const { token, callbackUrl } = await searchParams;
-  if (token) {
+type Params = { token?: string; flow?: string; code?: string; callbackUrl?: string; error?: string; error_description?: string };
+
+export default async function MagicLinkPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams;
+  const { token, flow, code, error, error_description } = params;
+  const callbackUrl = safeCallback(params.callbackUrl);
+  if (token || flow) {
     return (
       <AuthLayout title="Signing you in" description="Hang tight while we verify your link.">
-        <MagicLinkSignIn token={token} callbackUrl={callbackUrl} />
+        {token ? (
+          <MagicLinkSignIn token={token} callbackUrl={callbackUrl} />
+        ) : (
+          <RecoveryCallback kind="magic" flow={flow ?? ''} code={code ?? ''} callbackUrl={callbackUrl} linkError={error_description || error} />
+        )}
       </AuthLayout>
     );
   }

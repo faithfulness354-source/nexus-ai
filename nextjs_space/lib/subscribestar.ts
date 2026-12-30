@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { prisma } from '@/lib/db';
+import { USER_COLUMN_STATEMENTS } from '@/lib/user-columns';
 import { TIERS, type PaidTierId, type TierId } from '@/lib/tiers';
 
 /** Adult site host used for OAuth, token exchange, GraphQL, and marketing links. */
@@ -270,19 +271,16 @@ let columnsReady: Promise<void> | null = null;
 export async function ensureSubscribeStarColumns(): Promise<void> {
   if (!columnsReady) {
     columnsReady = (async () => {
-      await prisma.$executeRawUnsafe(`
-        ALTER TABLE nexus."User" ADD COLUMN IF NOT EXISTS "subscribeStarId" text;
-        ALTER TABLE nexus."User" ADD COLUMN IF NOT EXISTS "subscribeStarUsername" text;
-        ALTER TABLE nexus."User" ADD COLUMN IF NOT EXISTS "subscribeStarPaidUntil" timestamp(3);
-        ALTER TABLE nexus."User" ADD COLUMN IF NOT EXISTS "subscribeStarTierId" text;
-        CREATE UNIQUE INDEX IF NOT EXISTS "User_subscribeStarId_key" ON nexus."User" ("subscribeStarId");
-
-        ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscribestar_id text;
-        ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscribestar_paid_until timestamptz;
-        ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscribestar_username text;
-        ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscribestar_tier_id text;
-        CREATE INDEX IF NOT EXISTS profiles_subscribestar_id_idx ON public.profiles (subscribestar_id);
-      `);
+      // Prepared statements accept one command each.
+      const statements = [
+        ...USER_COLUMN_STATEMENTS,
+        `ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscribestar_id text`,
+        `ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscribestar_paid_until timestamptz`,
+        `ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscribestar_username text`,
+        `ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subscribestar_tier_id text`,
+        `CREATE INDEX IF NOT EXISTS profiles_subscribestar_id_idx ON public.profiles (subscribestar_id)`,
+      ];
+      for (const statement of statements) await prisma.$executeRawUnsafe(statement);
     })().catch((err) => {
       columnsReady = null;
       throw err;

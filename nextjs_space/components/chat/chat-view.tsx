@@ -196,7 +196,7 @@ export function ChatView({ characterId }: ChatViewProps) {
     setDetailsTab(tab);
     setDetailsOpen(true);
   };
-  const [personaName] = usePersonaName();
+  const [personaName] = usePersonaName('You');
   const [personas, setPersonas] = useState<PersonaData[]>([]);
   const [personasReady, setPersonasReady] = useState(false);
   const [scripts, setScripts] = useState<ScriptData[]>([]);

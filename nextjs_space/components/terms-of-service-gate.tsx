@@ -4,21 +4,30 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { TermsOfServiceModal } from '@/components/TermsOfServiceModal';
+import { isPublicPage, withCallback } from '@/lib/entry-gate';
+import { clearGuestState } from '@/lib/guest-state';
 
-const PUBLIC_LEGAL = new Set(['/terms', '/privacy', '/guidelines', '/dmca']);
-
-/** Locks the signed-in app until this account has accepted the Terms of Service. */
+/**
+ * Client backstop for the entry gate in proxy.ts. Clears leftover guest identity when
+ * signed out and keeps app pages hidden unless a signed-in account accepted the Terms.
+ */
 export function TermsOfServiceGate({ children }: { children: React.ReactNode }) {
   const { status } = useSession();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '/';
   const [acceptedTerms, setAcceptedTerms] = useState<boolean | null>(null);
   const [statusSeen, setStatusSeen] = useState(status);
   if (statusSeen !== status) {
     setStatusSeen(status);
-    if (status === 'loading') setAcceptedTerms(null);
-    else if (status !== 'authenticated') setAcceptedTerms(true);
-    else setAcceptedTerms(null);
+    setAcceptedTerms(null);
   }
+  const open = isPublicPage(pathname);
+  const signedOut = status === 'unauthenticated';
+
+  useEffect(() => {
+    if (!signedOut) return;
+    clearGuestState();
+    if (!open) window.location.replace(withCallback('/login', `${pathname}${window.location.search}`));
+  }, [signedOut, open, pathname]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -42,7 +51,9 @@ export function TermsOfServiceGate({ children }: { children: React.ReactNode }) 
     };
   }, [status]);
 
-  const locked = status === 'authenticated' && acceptedTerms === false && !PUBLIC_LEGAL.has(pathname);
+  if (signedOut && !open) return null;
+
+  const locked = status === 'authenticated' && acceptedTerms === false && !open;
 
   return (
     <>

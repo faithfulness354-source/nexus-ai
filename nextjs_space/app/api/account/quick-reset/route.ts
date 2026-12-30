@@ -1,18 +1,22 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db';
-import { consumeResetCode, createResetCode, isValidEmail, sendAuthEmail } from '@/lib/auth-tokens';
+import { consumeResetCode, createResetCode, discardAuthTokens, isValidEmail, sendAuthEmail } from '@/lib/auth-tokens';
+import { RESET_MAIL, hashPassword, recoveryChannel, sendRecoveryLink, setRecoveredPassword } from '@/lib/account-recovery';
+import { authErrorResponse } from '@/lib/auth-errors';
+import { safeCallback } from '@/lib/entry-gate';
 import { isWhitelistedEmail } from '@/lib/admin';
 
 /**
  * Inline password reset used by the Sign In form. No old password is ever required.
  *  step "request": emails a one-time code (same reply whether or not the account exists).
+ *                  With Supabase delivery it emails a reset link and answers { mode: 'link' }.
  *  step "confirm": verifies the code, writes the new bcrypt hash directly and returns ok so the
  *                  client can sign in immediately. Whitelisted creator emails are re-promoted to
  *                  CREATOR_ADMIN (and created if missing).
  */
 export async function POST(request: Request) {
+  let action = 'Could not reset the password';
   try {
     const body = await request.json().catch(() => ({}));
     const email = String(body?.email ?? '').trim().toLowerCase();
@@ -20,20 +24,37 @@ export async function POST(request: Request) {
     const admin = isWhitelistedEmail(email);
 
     if (body?.step === 'request') {
+      action = 'Could not send the reset code';
+      const channel = recoveryChannel();
       const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+      if (channel === 'supabase') {
+        if (user || admin) {
+          await sendRecoveryLink({
+            channel, purpose: 'reset', email, userId: user?.id ?? null, request,
+            next: safeCallback(String(body?.callbackUrl ?? '/')), mail: RESET_MAIL,
+          });
+        }
+        return NextResponse.json({ ok: true, mode: 'link' });
+      }
       if (user || admin) {
         const code = await createResetCode(email);
-        const sent = await sendAuthEmail({
-          to: email,
-          subject: `Your NexusAI reset code: ${code}`,
-          heading: 'Your password reset code',
-          intro: 'Enter this code on the NexusAI sign-in page to set your new password and sign in.',
-          cta: '',
-          url: '',
-          expiresIn: '15 minutes',
-          code,
-        });
-        if (!sent.delivered) return NextResponse.json({ ok: true, previewCode: code });
+        let sent: { delivered: boolean };
+        try {
+          sent = await sendAuthEmail({
+            to: email,
+            subject: `Your NexusAI reset code: ${code}`,
+            heading: 'Your password reset code',
+            intro: 'Enter this code on the NexusAI sign-in page to set your new password and sign in.',
+            cta: '',
+            url: '',
+            expiresIn: '15 minutes',
+            code,
+          });
+        } catch (err) {
+          await discardAuthTokens('code', email);
+          throw err;
+        }
+        if (!sent.delivered && channel === 'dev') return NextResponse.json({ ok: true, previewCode: code });
       }
       return NextResponse.json({ ok: true });
     }
@@ -44,23 +65,12 @@ export async function POST(request: Request) {
       if (!(await consumeResetCode(email, String(body?.code ?? '')))) {
         return NextResponse.json({ error: 'That code is invalid or has expired. Request a new one.' }, { status: 400 });
       }
-      const hash = await bcrypt.hash(password, 12);
-      const adminData = admin ? { role: 'CREATOR_ADMIN' as const, isWhitelisted: true } : {};
-      if (admin) {
-        await prisma.user.upsert({
-          where: { email },
-          update: { password: hash, emailVerified: new Date(), ...adminData },
-          create: { email, password: hash, emailVerified: new Date(), name: 'Creator', ...adminData },
-        });
-      } else {
-        await prisma.user.update({ where: { email }, data: { password: hash, emailVerified: new Date() } });
-      }
+      await setRecoveredPassword(email, await hashPassword(password));
       return NextResponse.json({ ok: true, admin });
     }
 
     return NextResponse.json({ error: 'Unknown step.' }, { status: 400 });
-  } catch (err: any) {
-    console.error('POST /api/account/quick-reset error:', err);
-    return NextResponse.json({ error: 'Could not reset the password. Please try again.' }, { status: 500 });
+  } catch (err) {
+    return authErrorResponse('POST /api/account/quick-reset', action, err);
   }
 }

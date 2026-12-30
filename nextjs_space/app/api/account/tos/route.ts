@@ -55,6 +55,7 @@ export async function POST() {
     if (!id || !email) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
 
     const existing = await prisma.user.findUnique({ where: { id }, select: { termsAcceptedAt: true } });
+    if (!existing) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
     const acceptedAt = existing?.termsAcceptedAt ?? new Date();
     const user = await prisma.user.update({
       where: { id },
