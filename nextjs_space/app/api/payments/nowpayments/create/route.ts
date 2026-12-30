@@ -3,9 +3,10 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getViewer, unauthorized } from '@/lib/access';
-import { isTierId, PAID_TIERS, type PaidTierId } from '@/lib/tiers';
+import { isTierId, PAID_TIERS, TIERS, type PaidTierId } from '@/lib/tiers';
 import {
   createNowPaymentsInvoice,
+  savePendingPayment,
   NowPaymentsConfigError,
 } from '@/lib/nowpayments';
 
@@ -32,10 +33,28 @@ export async function POST(request: NextRequest) {
       email: viewer.user.email,
     });
 
+    // Persist the pending checkout so the IPN can be reconciled even before the first callback.
+    try {
+      await savePendingPayment({
+        invoiceId: invoice.id != null ? String(invoice.id) : null,
+        orderId: String(invoice.order_id ?? ''),
+        userId: viewer.user.id,
+        tier: tier as PaidTierId,
+        priceAmount: Number(invoice.price_amount ?? TIERS[tier as PaidTierId].price),
+        priceCurrency: String(invoice.price_currency ?? 'usd'),
+        payCurrency: payoutCurrency,
+        raw: invoice,
+      });
+    } catch (persistErr) {
+      // Never block checkout on a ledger write; the IPN upsert will create the row later.
+      console.error('[nowpayments] failed to persist pending payment:', persistErr instanceof Error ? persistErr.message : persistErr);
+    }
+
     return NextResponse.json({
       provider: 'nowpayments',
       tier,
       invoiceId: invoice.id ?? null,
+      paymentId: invoice.id ?? null,
       orderId: invoice.order_id ?? null,
       priceAmount: invoice.price_amount ?? null,
       priceCurrency: invoice.price_currency ?? 'usd',

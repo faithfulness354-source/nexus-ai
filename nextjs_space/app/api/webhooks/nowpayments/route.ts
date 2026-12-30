@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
 
     const order = parseOrderId(payload.order_id);
 
-    if (recorded.status === 'finished') {
+    if (recorded.status === 'FINISHED') {
       if (recorded.firstFinish && order) {
         await applyNowPaymentsSubscription({ userId: order.userId, tier: order.tier });
         console.log(`[nowpayments] credited ${order.tier} to user ${order.userId} (payment ${recorded.paymentId})`);

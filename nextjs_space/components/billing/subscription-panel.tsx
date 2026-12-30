@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Crown, ExternalLink, Infinity as InfinityIcon, AlertTriangle, Clock, Link2, CheckCircle2 } from 'lucide-react';
+import { Crown, ExternalLink, Infinity as InfinityIcon, AlertTriangle, Clock, Link2, CheckCircle2, Bitcoin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TierCard } from './tier-card';
 import { useAccess } from './access-provider';
 import { TIERS, TIER_ORDER, type PaidTierId, type TierId } from '@/lib/tiers';
-import { startCheckout, connectSubscribeStar, manageSubscription } from '@/lib/billing-client';
+import { startCheckout, startCryptoCheckout, connectSubscribeStar, manageSubscription } from '@/lib/billing-client';
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -21,7 +21,7 @@ function formatDate(iso: string) {
 
 export function SubscriptionPanel({ checkout }: { checkout?: string }) {
   const { status, refresh } = useAccess();
-  const [pending, setPending] = useState<TierId | 'portal' | 'link' | null>(null);
+  const [pending, setPending] = useState<TierId | 'portal' | 'link' | 'crypto' | null>(null);
   const handled = useRef(false);
 
   // Feedback after SubscribeStar OAuth return (?ss=linked|...)
@@ -74,6 +74,19 @@ export function SubscriptionPanel({ checkout }: { checkout?: string }) {
     } catch (err: any) {
       console.error('Manage subscription failed:', err);
       toast.error(err?.message ?? 'Could not open SubscribeStar');
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function payWithCrypto() {
+    setPending('crypto');
+    try {
+      await startCryptoCheckout((status?.tier && status.tier !== 'FREE' ? status.tier : 'PLUS') as PaidTierId);
+      toast.message('Complete the crypto payment; your tier unlocks automatically once the payment finishes.');
+    } catch (err: any) {
+      console.error('Crypto checkout failed:', err);
+      toast.error(err?.message ?? 'Could not start crypto checkout');
     } finally {
       setPending(null);
     }
@@ -226,7 +239,14 @@ export function SubscriptionPanel({ checkout }: { checkout?: string }) {
       )}
 
       <div>
-        <h3 className="mb-3 font-display font-semibold">Plans</h3>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display font-semibold">Plans</h3>
+          {!status.isAdmin && (
+            <Button variant="outline" size="sm" onClick={payWithCrypto} loading={pending === 'crypto'} disabled={pending !== null && pending !== 'crypto'}>
+              <Bitcoin className="mr-1 h-4 w-4" /> Pay with crypto
+            </Button>
+          )}
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {TIER_ORDER.map((t) => (
             <TierCard
@@ -253,6 +273,9 @@ export function SubscriptionPanel({ checkout }: { checkout?: string }) {
                 SubscribeStar.adult
               </a>
               . After you subscribe, return here and click <strong>Connect / Link SubscribeStar Account</strong> so your tier unlocks automatically.
+            </p>
+            <p>
+              Or pay with crypto — your tier unlocks automatically once the payment finishes.
             </p>
             <p>
               <Link href="/refund-policy" className="text-primary hover:underline">Refund Policy</Link>

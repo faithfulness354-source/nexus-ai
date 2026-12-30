@@ -1,9 +1,9 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'crypto';
+import { Prisma, type PaymentStatus } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { TIERS, PAID_TIERS, type PaidTierId } from '@/lib/tiers';
 import { siteUrl } from '@/lib/subscribestar';
-import { ensureNowPaymentsTables } from '@/lib/ensure-nowpayments';
 
 /**
  * NOWPayments crypto billing (hosted invoice + IPN callbacks).
@@ -255,66 +255,96 @@ export async function createNowPaymentsInvoice(input: CreateInvoiceInput): Promi
 
 // ---------- IPN ledger + idempotency ----------
 
+/** Maps a NOWPayments status string to the Prisma enum. Unknown → PENDING. */
+export function mapPaymentStatus(status: string | null | undefined): PaymentStatus {
+  const s = String(status ?? '').trim().toLowerCase();
+  switch (s) {
+    case 'waiting': return 'WAITING';
+    case 'confirming': return 'CONFIRMING';
+    case 'confirmed': return 'CONFIRMED';
+    case 'finished': return 'FINISHED';
+    case 'failed': return 'FAILED';
+    case 'expired': return 'EXPIRED';
+    case 'refunded': return 'REFUNDED';
+    case 'partially_paid': return 'CONFIRMING';
+    default: return 'PENDING';
+  }
+}
+
+/** Persists the pending checkout row right after the invoice is created. */
+export async function savePendingPayment(opts: {
+  invoiceId: string | null;
+  orderId: string;
+  userId: string;
+  tier: PaidTierId;
+  priceAmount: number;
+  priceCurrency: string;
+  payCurrency: string | null;
+  raw: unknown;
+}): Promise<void> {
+  await prisma.payment.create({
+    data: {
+      provider: 'nowpayments',
+      invoiceId: opts.invoiceId,
+      orderId: opts.orderId,
+      userId: opts.userId,
+      tier: opts.tier,
+      priceAmount: opts.priceAmount,
+      priceCurrency: opts.priceCurrency,
+      payCurrency: opts.payCurrency,
+      status: 'PENDING',
+      raw: (opts.raw ?? {}) as Prisma.InputJsonValue,
+    },
+  });
+}
+
 export interface RecordIpnResult {
   paymentId: string;
-  status: string;
+  status: PaymentStatus;
   /** True only for the first `finished` IPN of this payment (the one that may credit the tier). */
   firstFinish: boolean;
 }
 
 /**
- * Records an IPN in `public.nowpayments_payments` and atomically claims the credit grant.
- * Status transitions (waiting → confirming → confirmed → finished) are all stored; the
- * `credited` flag flips exactly once, so retried/duplicate `finished` callbacks never double-credit.
+ * Records an IPN in the `Payment` table and atomically claims the credit grant.
+ * Status transitions (pending → waiting → confirming → confirmed → finished) are all stored;
+ * `credited` flips exactly once, so retried/duplicate `finished` callbacks never double-credit.
  */
 export async function recordNowPaymentsIpn(payload: NowPaymentsIpnPayload): Promise<RecordIpnResult | null> {
   const paymentId = String(payload.payment_id ?? '').trim();
   if (!paymentId) return null;
-  const status = String(payload.payment_status ?? '').trim().toLowerCase();
+  const status = mapPaymentStatus(payload.payment_status);
   const order = parseOrderId(payload.order_id);
+  const raw = (payload ?? {}) as Prisma.InputJsonValue;
 
-  await ensureNowPaymentsTables();
+  const data = {
+    invoiceId: payload.invoice_id != null ? String(payload.invoice_id) : undefined,
+    orderId: payload.order_id != null ? String(payload.order_id) : undefined,
+    userId: order?.userId,
+    tier: order?.tier,
+    priceAmount: asNumber(payload.price_amount) ?? undefined,
+    priceCurrency: payload.price_currency != null ? String(payload.price_currency) : undefined,
+    payAmount: asNumber(payload.pay_amount) ?? undefined,
+    payCurrency: payload.pay_currency != null ? String(payload.pay_currency) : undefined,
+    status,
+    raw,
+  };
 
-  await prisma.$executeRawUnsafe(
-    `INSERT INTO public.nowpayments_payments
-       (payment_id, invoice_id, order_id, user_id, tier, price_amount, price_currency,
-        pay_amount, pay_currency, payment_status, raw, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, now())
-     ON CONFLICT (payment_id) DO UPDATE SET
-       invoice_id     = EXCLUDED.invoice_id,
-       order_id       = EXCLUDED.order_id,
-       user_id        = COALESCE(EXCLUDED.user_id, public.nowpayments_payments.user_id),
-       tier           = COALESCE(EXCLUDED.tier, public.nowpayments_payments.tier),
-       price_amount   = EXCLUDED.price_amount,
-       price_currency = EXCLUDED.price_currency,
-       pay_amount     = EXCLUDED.pay_amount,
-       pay_currency   = EXCLUDED.pay_currency,
-       payment_status = EXCLUDED.payment_status,
-       raw            = EXCLUDED.raw,
-       updated_at     = now()`,
-    paymentId,
-    payload.invoice_id != null ? String(payload.invoice_id) : null,
-    payload.order_id != null ? String(payload.order_id) : null,
-    order?.userId ?? null,
-    order?.tier ?? null,
-    asNumber(payload.price_amount),
-    payload.price_currency != null ? String(payload.price_currency) : null,
-    asNumber(payload.pay_amount),
-    payload.pay_currency != null ? String(payload.pay_currency) : null,
-    status || 'waiting',
-    JSON.stringify(payload ?? {}),
-  );
+  // Upsert on the unique paymentId so out-of-order / duplicate callbacks converge on one row.
+  await prisma.payment.upsert({
+    where: { paymentId },
+    create: { provider: 'nowpayments', paymentId, ...data },
+    update: data,
+  });
 
   let firstFinish = false;
-  if (status === 'finished') {
-    const claimed = await prisma.$queryRawUnsafe<Array<{ payment_id: string }>>(
-      `UPDATE public.nowpayments_payments
-          SET credited = true, updated_at = now()
-        WHERE payment_id = $1 AND credited = false
-        RETURNING payment_id`,
-      paymentId,
-    );
-    firstFinish = claimed.length > 0;
+  if (status === 'FINISHED') {
+    // Atomic single-winner claim: only the first finished IPN flips credited 0 → 1.
+    const claimed = await prisma.payment.updateMany({
+      where: { paymentId, credited: false },
+      data: { credited: true, creditedAt: new Date() },
+    });
+    firstFinish = claimed.count > 0;
   }
 
   return { paymentId, status, firstFinish };

@@ -211,6 +211,7 @@ model User {
   lorebooks            Lorebook[]
   scripts              UserScript[]
   bookmarks            Bookmark[]
+  payments             Payment[]
 
   @@index([username])
 }
@@ -372,6 +373,52 @@ model StripeEvent {
   id        String   @id
   type      String
   createdAt DateTime @default(now())
+}
+
+/// NOWPayments crypto checkout + IPN ledger.
+/// `paymentId` is the primary idempotency key (one row per NOWPayments payment);
+/// `invoiceId` is indexed for invoice lookups. `credited` flips exactly once so a
+/// retried `finished` IPN can never double-credit a tier.
+model Payment {
+  id              String              @id @default(cuid())
+  provider        String              @default("nowpayments")
+  /// NOWPayments payment_id (unique when present).
+  paymentId       String?             @unique
+  /// NOWPayments invoice id from the create-invoice response.
+  invoiceId       String?
+  /// Nexus order id (`nexus:<TIER>:<userId>`) echoed back by the IPN.
+  orderId         String?
+  userId          String?
+  user            User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  tier            Tier?
+  priceAmount     Decimal?            @db.Decimal(18, 8)
+  priceCurrency   String?             @default("usd")
+  payAmount       Decimal?            @db.Decimal(18, 8)
+  payCurrency     String?
+  status          PaymentStatus       @default(PENDING)
+  /// Set once when a `finished` IPN grants the tier.
+  credited        Boolean             @default(false)
+  creditedAt      DateTime?
+  /// Raw IPN / invoice payload for audit. Never contains secrets.
+  raw             Json                @default("{}")
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([invoiceId])
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+}
+
+enum PaymentStatus {
+  PENDING
+  WAITING
+  CONFIRMING
+  CONFIRMED
+  FINISHED
+  FAILED
+  EXPIRED
+  REFUNDED
 }
 
 enum LogSeverity {

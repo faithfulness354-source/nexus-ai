@@ -8,6 +8,7 @@ import {
   isValidPayoutCurrency,
   buildOrderId,
   parseOrderId,
+  mapPaymentStatus,
 } from '@/lib/nowpayments';
 
 /**
@@ -73,6 +74,20 @@ function run() {
   assert.equal(parseOrderId('stripe:PREMIUM:user'), null, 'wrong prefix');
   assert.equal(parseOrderId(null), null);
   assert.equal(parseOrderId(''), null);
+
+  // ---- Status mapping to the Prisma PaymentStatus enum.
+  assert.equal(mapPaymentStatus('waiting'), 'WAITING');
+  assert.equal(mapPaymentStatus('confirming'), 'CONFIRMING');
+  assert.equal(mapPaymentStatus('confirmed'), 'CONFIRMED');
+  assert.equal(mapPaymentStatus('finished'), 'FINISHED');
+  assert.equal(mapPaymentStatus('failed'), 'FAILED');
+  assert.equal(mapPaymentStatus('expired'), 'EXPIRED');
+  assert.equal(mapPaymentStatus('refunded'), 'REFUNDED');
+  assert.equal(mapPaymentStatus('partially_paid'), 'CONFIRMING', 'partial payment maps to confirming');
+  assert.equal(mapPaymentStatus('FINISHED'), 'FINISHED', 'case-insensitive');
+  assert.equal(mapPaymentStatus('something_new'), 'PENDING', 'unknown status is pending');
+  assert.equal(mapPaymentStatus(null), 'PENDING');
+  assert.equal(mapPaymentStatus(undefined), 'PENDING');
 
   console.log('nowpayments.test.ts: OK');
 }
