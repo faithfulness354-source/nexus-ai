@@ -10,6 +10,7 @@ const OPEN_API = [
   '/api/live',
   '/api/health',
   '/api/keep-alive',
+  '/api/cron',
   '/api/account/magic-link',
   '/api/account/forgot-password',
   '/api/account/reset-password',
