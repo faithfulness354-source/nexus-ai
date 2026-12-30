@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { isPublicPage, safeCallback, withCallback } from '@/lib/entry-gate';
 import { assertEmailConfigured, emailProvider, recoveryRedirect, sendAuthEmail } from '@/lib/auth-tokens';
 import { authErrorResponse } from '@/lib/auth-errors';
-import { AUTH_CALLBACK_URL, assertPublicRedirect, normalizeEmail, parseRecoveryInput, strayRecoveryTarget } from '@/lib/recovery-shared';
+import { AUTH_CALLBACK_URL, assertPublicRedirect, normalizeEmail, findCodeVerifier, parseRecoveryInput, recoveryRedirectOptions, strayRecoveryTarget } from '@/lib/recovery-shared';
 
 /** Run: npx tsx --conditions=react-server lib/entry-gate.test.ts */
 
@@ -27,7 +27,10 @@ async function run() {
     assert.throws(() => assertPublicRedirect(`${local}/auth/callback`), /Refusing/);
     env.NEXT_PUBLIC_SITE_URL = local;
     assert.equal(recoveryRedirect(new Request('https://internal/', { headers: { origin: local } }), local), AUTH_CALLBACK_URL);
+    assert.deepEqual(recoveryRedirectOptions(local), { redirectTo: AUTH_CALLBACK_URL, emailRedirectTo: AUTH_CALLBACK_URL });
   }
+  assert.throws(() => assertPublicRedirect('https://localhost./auth/callback'), /Refusing/);
+  assert.equal(recoveryRedirectOptions('https://evil.test/cb').redirectTo, AUTH_CALLBACK_URL);
 
   assert.equal(normalizeEmail('  Some.User@Example.COM '), 'some.user@example.com');
   assert.deepEqual(parseRecoveryInput('https://x.supabase.co/auth/v1/verify?token=abc&type=recovery'), { tokenHash: 'abc' });
@@ -37,6 +40,15 @@ async function run() {
   assert.deepEqual(parseRecoveryInput('123456'), { otp: '123456' });
   assert.deepEqual(parseRecoveryInput(`${AUTH_CALLBACK_URL}#error=access_denied&error_description=Expired`), { error: 'Expired' });
   assert.deepEqual(parseRecoveryInput('nonsense'), {});
+  assert.deepEqual(parseRecoveryInput(`${AUTH_CALLBACK_URL}?error=access_denied&error_code=otp_expired&error_description=Expired`), { error: 'Expired (otp_expired)' });
+  assert.deepEqual(parseRecoveryInput(`<${AUTH_CALLBACK_URL}?token_hash=abc&amp;type=email>`), { tokenHash: 'abc', type: 'email' });
+  assert.deepEqual(parseRecoveryInput('localhost:3000/#access_token=a.b.c&type=recovery'), { accessToken: 'a.b.c' });
+  assert.deepEqual(parseRecoveryInput(`${AUTH_CALLBACK_URL}?sb_flow_id=f1&code=xyz`), { code: 'xyz', flowId: 'f1' });
+  const verifiers: [string, string][] = [['sb-ref-auth-token-code-verifier', '"latest/recovery"'], ['sb-ref-auth-token-flow-f1-code-verifier', '"one/recovery"']];
+  assert.equal(findCodeVerifier(verifiers), 'latest');
+  assert.equal(findCodeVerifier(verifiers, 'f1'), 'one');
+  assert.equal(findCodeVerifier(verifiers, 'f2'), '');
+  assert.equal(strayRecoveryTarget('/', '?sb_flow_id=f1&code=xyz'), '/auth/callback?sb_flow_id=f1&code=xyz');
   assert.equal(strayRecoveryTarget('/login', '', '#access_token=a&type=recovery'), '/auth/callback#access_token=a&type=recovery');
   assert.equal(strayRecoveryTarget('/login', '', '#error=access_denied&error_code=otp_expired'), '/auth/callback#error=access_denied&error_code=otp_expired');
   assert.equal(strayRecoveryTarget('/', '?token_hash=a&type=recovery'), '/auth/callback?token_hash=a&type=recovery');

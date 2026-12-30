@@ -161,7 +161,8 @@ site_url = "https://nexus-ai-navy-xi.vercel.app"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://nexus-ai-navy-xi.vercel.app/auth/callback"]
+additional_redirect_urls = ["https://nexus-ai-navy-xi.vercel.app/auth/callback", "https://nexus-ai-navy-xi.vercel.app/**"]
+# This file does not update the hosted project. Run `npm run supabase:auth-config` for that.
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.

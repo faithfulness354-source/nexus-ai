@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { authErrorMessage, postAuth } from '@/lib/auth-client';
-import { AUTH_CALLBACK_URL, normalizeEmail } from '@/lib/recovery-shared';
+import { normalizeEmail, recoveryRedirectOptions } from '@/lib/recovery-shared';
 import { RecoveryLinkSent } from '@/components/auth/recovery-link';
 
 const post = (body: Record<string, string>) => postAuth('/api/account/quick-reset', body, 'Password reset failed');
@@ -25,7 +25,7 @@ export function ResetPasswordInline({ initialEmail, target, onBack }: { initialE
   const [error, setError] = useState('');
 
   async function sendCode() {
-    const data = await post({ step: 'request', email: normalizeEmail(email), callbackUrl: target, emailRedirectTo: AUTH_CALLBACK_URL });
+    const data = await post({ step: 'request', email: normalizeEmail(email), callbackUrl: target, ...recoveryRedirectOptions() });
     if (data?.mode === 'link') {
       setLinkSent(true);
       return;

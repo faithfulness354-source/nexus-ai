@@ -2,7 +2,7 @@ import 'server-only';
 import crypto from 'crypto';
 import { prisma } from '@/lib/db';
 import { AuthFlowError } from '@/lib/auth-errors';
-import { AUTH_CALLBACK_URL, assertPublicRedirect, isLocalHostname, normalizeEmail, parseOrigin } from '@/lib/recovery-shared';
+import { AUTH_CALLBACK_URL, isLocalHostname, normalizeEmail, parseOrigin, recoveryRedirectOptions } from '@/lib/recovery-shared';
 
 export { normalizeEmail };
 
@@ -79,7 +79,6 @@ export function recoveryRedirect(request?: Request, requested?: unknown): string
   if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
     const candidates: [string, unknown][] = [
       ['origin header', request?.headers.get('origin')],
-      ['requested redirect', requested],
       ['NEXT_PUBLIC_SITE_URL', process.env.NEXT_PUBLIC_SITE_URL],
       ['AUTH_URL', process.env.AUTH_URL],
       ['NEXTAUTH_URL', process.env.NEXTAUTH_URL],
@@ -89,7 +88,7 @@ export function recoveryRedirect(request?: Request, requested?: unknown): string
       if (url && isLocalHostname(url.hostname)) console.warn(`[recovery] rejected local ${source} ${url.origin}; using ${AUTH_CALLBACK_URL}`);
     }
   }
-  return assertPublicRedirect(AUTH_CALLBACK_URL);
+  return recoveryRedirectOptions(requested).redirectTo;
 }
 
 export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);

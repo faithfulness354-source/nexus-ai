@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
-import { consumeResetCode, createResetCode, discardAuthTokens, isValidEmail, normalizeEmail, sendAuthEmail } from '@/lib/auth-tokens';
+import { consumeResetCode, createResetCode, discardAuthTokens, isValidEmail, normalizeEmail, recoveryRedirect, sendAuthEmail } from '@/lib/auth-tokens';
 import { RESET_MAIL, hashPassword, findAccountByEmail, recoveryChannel, recoveryReply, sendRecoveryLink, setRecoveredPassword } from '@/lib/account-recovery';
 import { authErrorResponse } from '@/lib/auth-errors';
 import { safeCallback } from '@/lib/entry-gate';
@@ -24,12 +24,13 @@ export async function POST(request: Request) {
 
     if (body?.step === 'request') {
       action = 'Could not send the reset email';
+      const redirectTo = recoveryRedirect(request, body?.redirectTo ?? body?.emailRedirectTo ?? body?.origin);
       const channel = recoveryChannel();
       const user = await findAccountByEmail(email);
       if (channel === 'supabase') {
         if (user || admin) {
           await sendRecoveryLink({
-            channel, purpose: 'reset', email, userId: user?.id ?? null, request, emailRedirectTo: body?.emailRedirectTo ?? body?.origin,
+            channel, purpose: 'reset', email, userId: user?.id ?? null, request, redirectTo,
             next: safeCallback(String(body?.callbackUrl ?? '/')), mail: RESET_MAIL,
           });
         }

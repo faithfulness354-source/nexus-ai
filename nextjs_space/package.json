@@ -15,6 +15,8 @@
     "seed:official": "tsx --require dotenv/config scripts/seed-nexus-official-cards.ts",
     "seed:official:check": "tsx --require dotenv/config scripts/seed-nexus-official-cards.ts --check",
     "seed:official:test-portraits": "tsx --require dotenv/config scripts/seed-nexus-official-cards.ts --test-portraits",
+    "supabase:auth-config": "node scripts/supabase-auth-config.mjs",
+    "test:recovery": "tsx --conditions=react-server lib/entry-gate.test.ts",
     "roster:validate": "tsx scripts/validate-official-roster.ts",
     "test": "npm run test:context && npm run test:credits && npm run test:lore && npm run test:vision && npm run test:nowpayments && npm run roster:validate",
     "test:context": "tsx --conditions=react-server lib/chat/context-budget.test.ts",

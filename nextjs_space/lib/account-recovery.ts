@@ -51,6 +51,7 @@ export async function sendRecoveryLink(opts: {
   email: string;
   userId: string | null;
   request: Request;
+  redirectTo?: unknown;
   emailRedirectTo?: unknown;
   next?: string;
   mail: Mail;
@@ -58,13 +59,13 @@ export async function sendRecoveryLink(opts: {
   const { channel, purpose, request } = opts;
   const email = normalizeEmail(opts.email);
   const next = opts.next ?? '/';
-  const emailRedirectTo = recoveryRedirect(request, opts.emailRedirectTo);
+  const redirectTo = recoveryRedirect(request, opts.redirectTo ?? opts.emailRedirectTo);
   if (channel === 'supabase') {
-    await sendSupabaseRecovery({ purpose, email, localUserId: opts.userId, emailRedirectTo });
+    await sendSupabaseRecovery({ purpose, email, localUserId: opts.userId, redirectTo });
     return;
   }
   const token = await createAuthToken(purpose, email);
-  const url = new URL(emailRedirectTo);
+  const url = new URL(redirectTo);
   url.searchParams.set('nexus_token', token);
   url.searchParams.set('type', purpose);
   if (next !== '/') url.searchParams.set('callbackUrl', next);

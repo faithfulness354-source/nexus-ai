@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { prisma } from '@/lib/db';
 import { AuthFlowError } from '@/lib/auth-errors';
 import { createAuthToken, type TokenPurpose } from '@/lib/auth-tokens';
-import { AUTH_CALLBACK_URL, assertPublicRedirect, normalizeEmail, type RecoveryProof } from '@/lib/recovery-shared';
+import { assertPublicRedirect, isSupabaseVerifyType, normalizeEmail, recoveryRedirectOptions, withErrorCode, type RecoveryProof } from '@/lib/recovery-shared';
 import { supabaseAnonKey, usableSupabaseUrl } from '@/lib/supabase/env';
 import { MINTED_SESSION_PREFIX, cloudUserId, supabaseSessionClaims } from '@/lib/supabase/identity';
 
@@ -16,7 +16,7 @@ import { MINTED_SESSION_PREFIX, cloudUserId, supabaseSessionClaims } from '@/lib
 
 const TTL_MS = 60 * 60_000;
 const PREFIX = 'sbrec:';
-const EMAIL_METHODS = new Set(['otp', 'recovery', 'magiclink', 'email/signup']);
+const EMAIL_METHODS = new Set(['otp', 'recovery', 'magiclink', 'email/signup', 'invite']);
 const clientOpts = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: 'implicit' as const } };
 
 const serviceKey = () => (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
@@ -39,13 +39,17 @@ type SupabaseBody = {
 };
 
 function supabaseMessage(body: SupabaseBody | null, status: number): string {
-  return String(body?.msg || body?.message || body?.error_description || body?.error || `HTTP ${status}`).slice(0, 300);
+  const text = [body?.msg, body?.message, body?.error_description, body?.error].find((v) => typeof v === 'string' && v.trim());
+  return (text || `HTTP ${status}`).slice(0, 300);
 }
+
+const supabaseCode = (body: SupabaseBody | null): string | undefined =>
+  body?.error_code || (typeof body?.code === 'string' ? body.code : undefined) || body?.error || undefined;
 
 function supabaseFailure(status: number | undefined, code: string | undefined, message: string): AuthFlowError {
   console.error('[recovery] Supabase error', { status, code, message });
   return new AuthFlowError(
-    `Supabase error${status ? ` (${status})` : ''}: ${message}`,
+    `Supabase error${status ? ` (${status})` : ''}: ${withErrorCode(message, code)}`,
     code || 'SUPABASE_ERROR',
     status === 429 ? 429 : 502,
   );
@@ -86,18 +90,33 @@ export async function sendSupabaseRecovery(opts: {
   purpose: TokenPurpose;
   email: string;
   localUserId: string | null;
-  emailRedirectTo?: string;
+  redirectTo?: string;
 }): Promise<void> {
   const { purpose } = opts;
   const email = normalizeEmail(opts.email);
-  const emailRedirectTo = assertPublicRedirect(opts.emailRedirectTo ?? AUTH_CALLBACK_URL);
+  const { redirectTo } = recoveryRedirectOptions(opts.redirectTo && assertPublicRedirect(opts.redirectTo));
 
   await prepareRecipient(email, opts.localUserId);
-  const client = createClient(usableSupabaseUrl(), apiKey(), clientOpts);
-  // resetPasswordForEmail names this option redirectTo; both map to Supabase's redirect_to.
+  // supabase-js drops the body of 5xx responses, so keep it for the error message.
+  let upstream: SupabaseBody | null = null;
+  const client = createClient(usableSupabaseUrl(), apiKey(), {
+    ...clientOpts,
+    global: {
+      fetch: async (input, init) => {
+        const res = await fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(20_000) });
+        if (!res.ok) upstream = await res.clone().json().catch(() => null) as SupabaseBody | null;
+        return res;
+      },
+    },
+  });
+  // resetPasswordForEmail names this option redirectTo; it maps to Supabase's redirect_to.
   // Magic links use the same call so /auth/callback always receives a recovery proof.
-  const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: emailRedirectTo });
-  if (error) throw supabaseFailure(error.status, error.code, error.message && error.message !== '{}' ? error.message : error.name);
+  const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) {
+    const body = upstream as SupabaseBody | null;
+    const message = body ? supabaseMessage(body, error.status ?? 0) : error.message && error.message !== '{}' ? error.message : error.name;
+    throw supabaseFailure(error.status, error.code || supabaseCode(body), message);
+  }
 
   // Only the latest request for an address counts.
   await prisma.verificationToken.deleteMany({
@@ -112,8 +131,9 @@ const invalidLink = (message = 'This link is invalid or has expired. Request a n
 
 function rejectProof(res: { status: number; body: SupabaseBody | null }): AuthFlowError {
   const message = supabaseMessage(res.body, res.status);
-  if (res.status >= 500 || res.status === 429) return supabaseFailure(res.status, res.body?.error_code, message);
-  return invalidLink(`Supabase: ${message}`);
+  const code = supabaseCode(res.body);
+  if (res.status >= 500 || res.status === 429) return supabaseFailure(res.status, code, message);
+  return new AuthFlowError(`Supabase: ${withErrorCode(message, code)}`, code || 'LINK_INVALID', 400);
 }
 
 /** Exchanges proof from a Supabase recovery email for a single-use Nexus token. */
@@ -133,7 +153,7 @@ export async function exchangeSupabaseRecovery(
       }
       verified = await call('/token?grant_type=pkce', { body: { auth_code: String(proof.code), code_verifier: String(proof.codeVerifier) } });
     } else if (proof.tokenHash) {
-      verified = await call('/verify', { body: { type: proof.type === 'magiclink' ? 'magiclink' : 'recovery', token_hash: String(proof.tokenHash) } });
+      verified = await call('/verify', { body: { type: isSupabaseVerifyType(proof.type) ? proof.type : 'recovery', token_hash: String(proof.tokenHash) } });
     } else {
       if (!claimed) throw invalidLink('Paste the full link from your email.');
       verified = await call('/verify', { body: { type: 'recovery', email: claimed, token: String(proof.otp) } });
@@ -141,6 +161,7 @@ export async function exchangeSupabaseRecovery(
     if (!verified.ok) throw rejectProof(verified);
     accessToken = verified.body?.access_token ?? '';
     email = normalizeEmail(verified.body?.user?.email);
+    if (!accessToken) throw invalidLink('Supabase accepted this link but did not return a session. Request a new one.');
   } else if (accessToken) {
     const user = await call('/user', { bearer: accessToken });
     if (!user.ok) throw rejectProof(user);
@@ -165,10 +186,12 @@ export async function exchangeSupabaseRecovery(
 
   // Only a session opened from an email after this request counts.
   const issuedAt = marker.expires.getTime() - TTL_MS - 60_000;
-  if (!claims.amr.some((m) => EMAIL_METHODS.has(m.method) && m.timestamp * 1000 >= issuedAt)) throw invalidLink();
+  if (!claims.amr.some((m) => EMAIL_METHODS.has(m.method) && m.timestamp * 1000 >= issuedAt)) {
+    throw invalidLink('This link is older than your latest recovery request. Use the newest email.');
+  }
 
   const removed = await prisma.verificationToken.deleteMany({ where: { token: marker.token } });
-  if (removed.count === 0) throw invalidLink();
+  if (removed.count === 0) throw invalidLink('This recovery request was already used. Request a new link.');
   const purpose: TokenPurpose = marker.identifier.startsWith(`${PREFIX}magic:`) ? 'magic' : 'reset';
   return { purpose, token: await createAuthToken(purpose, email) };
 }

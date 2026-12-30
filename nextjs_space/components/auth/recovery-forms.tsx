@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { safeCallback } from '@/lib/entry-gate';
 import { authErrorMessage, postAuth, readAuthResponse } from '@/lib/auth-client';
-import { AUTH_CALLBACK_URL, normalizeEmail } from '@/lib/recovery-shared';
+import { normalizeEmail, recoveryRedirectOptions } from '@/lib/recovery-shared';
 import { RecoveryLinkSent } from '@/components/auth/recovery-link';
 
 function SentNotice({ email, what }: { email: string; what: string }) {
@@ -39,7 +39,7 @@ export function EmailRequestForm({ kind, callbackUrl }: { kind: 'reset' | 'magic
     setError('');
     setLoading(true);
     try {
-      const data = await postAuth(kind === 'reset' ? '/api/account/forgot-password' : '/api/account/magic-link', { email: normalizeEmail(email), callbackUrl: safeCallback(callbackUrl), emailRedirectTo: AUTH_CALLBACK_URL }, 'Could not send the email');
+      const data = await postAuth(kind === 'reset' ? '/api/account/forgot-password' : '/api/account/magic-link', { email: normalizeEmail(email), callbackUrl: safeCallback(callbackUrl), ...recoveryRedirectOptions() }, 'Could not send the email');
       setPasteLink(data?.mode === 'link');
       setSent(true);
     } catch (err: any) {
@@ -89,6 +89,7 @@ export function ResetPasswordForm({ token, callbackUrl }: { token: string; callb
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [checkError, setCheckError] = useState('');
+  const [signInError, setSignInError] = useState('');
   const [tokenSeen, setTokenSeen] = useState(token);
   if (tokenSeen !== token) {
     setTokenSeen(token);
@@ -112,8 +113,16 @@ export function ResetPasswordForm({ token, callbackUrl }: { token: string; callb
     setLoading(true);
     try {
       const data = await postAuth('/api/account/reset-password', { token, password }, 'Could not reset password');
-      const result = await signIn('credentials', { email: normalizeEmail(data.email), password, redirect: false }).catch(() => null);
-      window.location.href = result && !result.error ? safeCallback(callbackUrl) : '/login';
+      let reason = 'no response from the server';
+      const result = await signIn('credentials', { email: normalizeEmail(data.email), password, redirect: false }).catch((err) => {
+        reason = authErrorMessage(err, reason);
+        return null;
+      });
+      if (result && !result.error) {
+        window.location.href = safeCallback(callbackUrl);
+        return;
+      }
+      setSignInError(`Your password was updated, but automatic sign-in failed (${result?.code || result?.error || reason}).`);
     } catch (err: any) {
       console.error('Password reset failed:', err);
       setError(authErrorMessage(err, 'Could not reset password'));
@@ -121,11 +130,19 @@ export function ResetPasswordForm({ token, callbackUrl }: { token: string; callb
     }
   }
 
+  if (signInError) {
+    return (
+      <div className="space-y-3 text-center">
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{signInError}</p>
+        <Link href="/login" className="text-sm font-medium text-primary hover:underline">Sign in with your new password</Link>
+      </div>
+    );
+  }
   if (valid === null) return <p className="text-center text-sm text-muted-foreground">Checking your link…</p>;
   if (!valid) {
     return (
       <div className="space-y-3 text-center">
-        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{checkError || 'This reset link is invalid or has expired.'}</p>
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{checkError || 'This reset link is invalid or has expired.'}</p>
         <Link href="/forgot-password" className="text-sm font-medium text-primary hover:underline">Request a new link</Link>
       </div>
     );

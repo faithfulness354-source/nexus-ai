@@ -6,12 +6,13 @@ import { safeCallback } from '@/lib/entry-gate';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Verifying your link · NexusAI', referrer: 'no-referrer' };
 
-type Params = { nexus_token?: string; type?: string; callbackUrl?: string };
+type Params = { nexus_token?: string; type?: string; callbackUrl?: string; error?: string; error_code?: string; error_description?: string };
 
 /** Landing page for every recovery email. Supabase proofs are read in the browser because they can sit in the URL fragment. */
 export default async function AuthCallbackPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const { nexus_token, type, callbackUrl } = await searchParams;
+  const { nexus_token, type, callbackUrl, error, error_code, error_description } = await searchParams;
   const next = safeCallback(callbackUrl);
+  if (error || error_code) console.error('[auth/callback] Supabase redirect error', { error, error_code, error_description });
   if (typeof nexus_token === 'string' && nexus_token) {
     const q = new URLSearchParams({ token: nexus_token });
     if (next !== '/') q.set('callbackUrl', next);
@@ -19,7 +20,7 @@ export default async function AuthCallbackPage({ searchParams }: { searchParams:
   }
   return (
     <AuthLayout title="Account verification" description="Confirming the link from your email.">
-      <RecoveryLanding kind="reset" callbackUrl={next} required />
+      <RecoveryLanding kind={type === 'magic' || type === 'magiclink' ? 'magic' : 'reset'} callbackUrl={next} required />
     </AuthLayout>
   );
 }
