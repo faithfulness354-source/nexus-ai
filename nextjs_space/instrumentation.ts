@@ -2,6 +2,20 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { installProcessGuards } = await import('@/lib/logger');
     installProcessGuards();
+
+    // Startup env check for the crypto billing integration. Logs variable NAMES only —
+    // never values — so a missing Vercel env var is obvious in the build/runtime logs
+    // instead of surfacing as a silent 500 on the first checkout.
+    const { nowPaymentsEnvStatus } = await import('@/lib/nowpayments');
+    const status = nowPaymentsEnvStatus();
+    if (status.ready) {
+      console.log(`[nowpayments] env OK (payout currency: ${status.payoutCurrency ?? 'customer chooses'})`);
+    } else {
+      console.warn(
+        `[nowpayments] disabled — missing server env var(s): ${status.missing.join(', ')}. ` +
+          'Set them in Vercel → Settings → Environment Variables, then redeploy.',
+      );
+    }
   }
 }
 

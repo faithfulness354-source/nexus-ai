@@ -108,6 +108,62 @@ export function nowPaymentsConfigured(): boolean {
   return !!(process.env.NOWPAYMENTS_API_KEY || '').trim() && !!nowPaymentsIpnSecret();
 }
 
+/** The three server-only env vars this integration reads. Never logged with values. */
+export const NOWPAYMENTS_ENV_KEYS = [
+  'NOWPAYMENTS_API_KEY',
+  'NOWPAYMENTS_IPN_SECRET',
+  'NOWPAYMENTS_PAYOUT_CURRENCY',
+] as const;
+export type NowPaymentsEnvKey = (typeof NOWPAYMENTS_ENV_KEYS)[number];
+
+export interface NowPaymentsEnvStatus {
+  /** Names of the required keys that are missing/blank (safe to log or return). */
+  missing: NowPaymentsEnvKey[];
+  /** Per-key presence booleans — never the values. */
+  present: Record<NowPaymentsEnvKey, boolean>;
+  /** Resolved payout currency (normalized) or null when unset/invalid. */
+  payoutCurrency: string | null;
+  /** True only when every required key is present and valid. */
+  ready: boolean;
+}
+
+/**
+ * Reports which NOWPayments env vars are present, by name only.
+ * Safe to log at startup or return from a route — it never exposes a secret value.
+ */
+export function nowPaymentsEnvStatus(): NowPaymentsEnvStatus {
+  const present = {
+    NOWPAYMENTS_API_KEY: !!(process.env.NOWPAYMENTS_API_KEY || '').trim(),
+    NOWPAYMENTS_IPN_SECRET: !!(process.env.NOWPAYMENTS_IPN_SECRET || '').trim(),
+    NOWPAYMENTS_PAYOUT_CURRENCY: !!(process.env.NOWPAYMENTS_PAYOUT_CURRENCY || '').trim(),
+  };
+  const missing = NOWPAYMENTS_ENV_KEYS.filter((key) => !present[key]);
+
+  let payoutCurrency: string | null = null;
+  try {
+    payoutCurrency = resolvePayoutCurrency().currency;
+  } catch {
+    payoutCurrency = null;
+  }
+
+  return { missing, present, payoutCurrency, ready: missing.length === 0 };
+}
+
+/**
+ * Throws a single clear `NowPaymentsConfigError` naming every missing key at once.
+ * The message lists variable NAMES only — never their values.
+ */
+export function assertNowPaymentsEnv(): NowPaymentsEnvStatus {
+  const status = nowPaymentsEnvStatus();
+  if (status.missing.length > 0) {
+    throw new NowPaymentsConfigError(
+      `NOWPayments is not fully configured. Missing server env var(s): ${status.missing.join(', ')}. ` +
+        'Set them in Vercel → Project → Settings → Environment Variables (Production), then redeploy.',
+    );
+  }
+  return status;
+}
+
 // ---------- Payout currency ----------
 
 /** Lowercases and strips separators so `usdc_polygon` / `USDC-Polygon` → `usdcpolygon`. */
@@ -348,6 +404,17 @@ export async function recordNowPaymentsIpn(payload: NowPaymentsIpnPayload): Prom
   }
 
   return { paymentId, status, firstFinish };
+}
+
+/**
+ * Confirms an IPN's declared fiat price matches the server-side tier price (small tolerance
+ * for rounding). Defense-in-depth: even a `finished` callback never grants a tier unless the
+ * amount matches the catalogue, so a tampered/incorrect amount cannot unlock a paid plan.
+ */
+export function verifyPaidAmount(tier: PaidTierId, priceAmount: unknown): boolean {
+  const paid = asNumber(priceAmount);
+  if (paid == null) return false;
+  return Math.abs(paid - TIERS[tier].price) < 0.01;
 }
 
 /** Grants a paid tier after a verified, first-time `finished` IPN. Mirrors the SubscribeStar grant. */

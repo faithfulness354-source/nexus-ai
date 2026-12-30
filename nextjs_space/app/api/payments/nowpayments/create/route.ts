@@ -7,26 +7,55 @@ import { isTierId, PAID_TIERS, TIERS, type PaidTierId } from '@/lib/tiers';
 import {
   createNowPaymentsInvoice,
   savePendingPayment,
+  assertNowPaymentsEnv,
+  nowPaymentsEnvStatus,
   NowPaymentsConfigError,
 } from '@/lib/nowpayments';
 
 /**
+ * Readiness probe for the crypto billing integration.
+ * Auth-gated; returns which env vars are present BY NAME only (never values).
+ * Use this after `vercel env pull` / setting Production env vars to confirm wiring.
+ */
+export async function GET() {
+  const viewer = await getViewer();
+  if (!viewer) return unauthorized();
+  const status = nowPaymentsEnvStatus();
+  return NextResponse.json(
+    {
+      provider: 'nowpayments',
+      ready: status.ready,
+      missing: status.missing,
+      present: status.present,
+      payoutCurrency: status.payoutCurrency,
+      webhookPath: '/api/webhooks/nowpayments',
+    },
+    { status: status.ready ? 200 : 503 },
+  );
+}
+
+/**
  * Creates a NOWPayments hosted invoice for a paid tier.
  *
- * The client sends only a tier id — the price is read from the server-side catalogue
- * (lib/tiers.ts), so a tampered amount can never be honored.
+ * Pricing is locked server-side: the client sends ONLY a tier id. Any client-supplied
+ * `price_amount`, `price_currency`, or `pay_currency` is ignored — the amount comes from
+ * the server-side catalogue (lib/tiers.ts) and the pay currency from `NOWPAYMENTS_PAYOUT_CURRENCY`.
  */
 export async function POST(request: NextRequest) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
 
   const body = await request.json().catch(() => ({}));
-  const tier = body?.tier;
+  // Read the tier id and nothing else. Never trust client amounts/currencies.
+  const tier = (body as { tier?: unknown })?.tier;
   if (!isTierId(tier) || !PAID_TIERS.includes(tier as PaidTierId)) {
     return NextResponse.json({ error: 'Choose Plus, Premium, or Ultimate.' }, { status: 400 });
   }
 
   try {
+    // Fail fast with every missing key named (never their values) before calling upstream.
+    assertNowPaymentsEnv();
+
     const { invoice, payoutCurrency, warning } = await createNowPaymentsInvoice({
       tier: tier as PaidTierId,
       userId: viewer.user.id,

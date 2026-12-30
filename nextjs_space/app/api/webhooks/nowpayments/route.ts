@@ -7,6 +7,7 @@ import {
   parseOrderId,
   recordNowPaymentsIpn,
   verifyNowPaymentsSignature,
+  verifyPaidAmount,
   applyNowPaymentsSubscription,
   type NowPaymentsIpnPayload,
 } from '@/lib/nowpayments';
@@ -53,8 +54,15 @@ export async function POST(request: NextRequest) {
 
     if (recorded.status === 'FINISHED') {
       if (recorded.firstFinish && order) {
-        await applyNowPaymentsSubscription({ userId: order.userId, tier: order.tier });
-        console.log(`[nowpayments] credited ${order.tier} to user ${order.userId} (payment ${recorded.paymentId})`);
+        // Defense-in-depth: only grant when the paid fiat amount matches the server-side price.
+        if (!verifyPaidAmount(order.tier, payload.price_amount)) {
+          console.warn(
+            `[nowpayments] finished payment ${recorded.paymentId} amount mismatch for ${order.tier}; not crediting`,
+          );
+        } else {
+          await applyNowPaymentsSubscription({ userId: order.userId, tier: order.tier });
+          console.log(`[nowpayments] credited ${order.tier} to user ${order.userId} (payment ${recorded.paymentId})`);
+        }
       } else if (!order) {
         console.warn(`[nowpayments] finished payment ${recorded.paymentId} has no parseable order_id`);
       } else {

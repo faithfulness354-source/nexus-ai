@@ -9,6 +9,8 @@ import {
   buildOrderId,
   parseOrderId,
   mapPaymentStatus,
+  verifyPaidAmount,
+  nowPaymentsEnvStatus,
 } from '@/lib/nowpayments';
 
 /**
@@ -88,6 +90,28 @@ function run() {
   assert.equal(mapPaymentStatus('something_new'), 'PENDING', 'unknown status is pending');
   assert.equal(mapPaymentStatus(null), 'PENDING');
   assert.equal(mapPaymentStatus(undefined), 'PENDING');
+
+  // ---- Server-side amount lock: only the catalogue price is accepted.
+  assert.equal(verifyPaidAmount('PLUS', 9.99), true);
+  assert.equal(verifyPaidAmount('PREMIUM', 29.99), true);
+  assert.equal(verifyPaidAmount('ULTIMATE', 50), true);
+  assert.equal(verifyPaidAmount('PLUS', '9.99'), true, 'string amount coerced');
+  assert.equal(verifyPaidAmount('PLUS', 0.01), false, 'tampered amount rejected');
+  assert.equal(verifyPaidAmount('ULTIMATE', 9.99), false, 'wrong tier price rejected');
+  assert.equal(verifyPaidAmount('PLUS', null), false);
+  assert.equal(verifyPaidAmount('PLUS', 'abc'), false);
+
+  // ---- Env status reports presence by NAME only (no values).
+  const status = nowPaymentsEnvStatus();
+  assert.ok(Array.isArray(status.missing), 'missing is an array');
+  assert.ok(status.present && typeof status.present === 'object', 'present map exists');
+  for (const key of ['NOWPAYMENTS_API_KEY', 'NOWPAYMENTS_IPN_SECRET', 'NOWPAYMENTS_PAYOUT_CURRENCY']) {
+    assert.ok(key in status.present, `${key} tracked`);
+    assert.equal(typeof status.present[key as keyof typeof status.present], 'boolean', `${key} is boolean`);
+  }
+  assert.equal(typeof status.ready, 'boolean');
+  // The status object must never carry a secret value.
+  assert.ok(!JSON.stringify(status).includes('sk_'), 'status carries no secret-looking value');
 
   console.log('nowpayments.test.ts: OK');
 }
