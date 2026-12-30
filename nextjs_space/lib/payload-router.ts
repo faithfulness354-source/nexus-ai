@@ -21,6 +21,8 @@ export interface PayloadPolicy {
   minOutputTokens: number;
   /** Sliding window in turns (1 turn = one user message + one reply). */
   historyTurns: number;
+  /** Guaranteed token floor for the newest dialogue, protected from system/lore bloat. */
+  recentTurnFloor: number;
   lore: boolean;
   imageTriggers: boolean;
   statusTracking: boolean;
@@ -45,8 +47,28 @@ export const HISTORY_MESSAGE_LIMIT = 10;
 export const CONTEXT_SAFETY_RATIO = 0.95;
 
 /**
+ * Headroom reserved for hidden model reasoning / thinking tokens (e.g. Gemini 3 thinking).
+ * Subtracted from the input budget alongside the visible completion reserve so a request never
+ * exceeds the plan window when a provider bills reasoning separately from the visible reply.
+ */
+export const REASONING_RESERVE_TOKENS = 512;
+/**
+ * Guaranteed recent-turn floor. The newest dialogue always keeps at least this many tokens of the
+ * input budget, so a bloated character card or lorebook can never starve active memory.
+ */
+export const RECENT_TURN_FLOOR_TOKENS = 900;
+
+/**
+ * Canonical per-tier context ceiling (FREE 4,096 / PLUS 16,384 / PREMIUM 32,768 / ULTIMATE 65,536).
+ * Single source of truth for the plan window; `payloadPolicy` builds the packable budget from it.
+ */
+export function tierContextCeiling(tier: TierId): number {
+  return TIERS[tier].contextTokens;
+}
+
+/**
  * Tier context caps (Free 4096 / Plus 16384 / Premium 32768 / Ultimate 65536).
- * Sliding history packing uses nearly the full plan window minus the completion reserve.
+ * Sliding history packing uses nearly the full plan window minus the completion + reasoning reserve.
  * Creator admins bypass plan caps and get the full model window.
  * `modelWindow` lowers the cap when the selected model has a smaller context window.
  */
@@ -55,17 +77,25 @@ export function payloadPolicy(tier: TierId, isAdmin: boolean, modelWindow?: numb
   const planCap = isAdmin ? (modelWindow && modelWindow > 0 ? modelWindow : 1_000_000) : plan.contextTokens;
   const contextCap = modelWindow && modelWindow > 0 ? Math.min(planCap, modelWindow) : planCap;
   const maxOutputTokens = Math.min(OUTPUT_TOKEN_CAP, OUTPUT_CEILING_TOKENS);
-  // Pre-flight: system + persona + lore + history must fit under the tier window after reserving completion.
-  const inputBudget = Math.max(600, Math.floor(contextCap * CONTEXT_SAFETY_RATIO) - maxOutputTokens);
+  // Pre-flight: system + persona + lore + history must fit under the tier window after reserving
+  // the visible completion band AND the hidden reasoning headroom.
+  const inputBudget = Math.max(
+    600,
+    Math.floor(contextCap * CONTEXT_SAFETY_RATIO) - maxOutputTokens - REASONING_RESERVE_TOKENS,
+  );
   const historyTurns = Math.max(
     BASELINE_HISTORY_TURNS,
     Math.min(HISTORY_MESSAGE_LIMIT * 4, Math.floor(inputBudget / 350)),
   );
+  // Guaranteed floor for the newest turns: never more than the input budget, never below the
+  // baseline window, so bloated cards/lorebooks cannot starve active memory.
+  const recentTurnFloor = Math.min(Math.max(RECENT_TURN_FLOOR_TOKENS, BASELINE_HISTORY_TURNS * 120), Math.floor(inputBudget * 0.5));
   return {
     mode: isAdmin || tier === 'PREMIUM' || tier === 'ULTIMATE' ? 'HIGH' : 'STANDARD',
     contextCap, inputBudget,
     maxOutputTokens, minOutputTokens: OUTPUT_FLOOR_TOKENS,
     historyTurns,
+    recentTurnFloor,
     lore: isAdmin || plan.customPrompts,
     imageTriggers: isAdmin || plan.sceneImages,
     statusTracking: true, fullPersona: true, memorySummary: true,
@@ -535,24 +565,44 @@ export function windowHistory<T>(messages: T[], turns: number): T[] {
 }
 
 /**
- * Keeps the authority directive intact at the front. Only the persona, character, and context
- * sections are shortened when the plan budget is tight.
+ * Keeps the authority directive intact at the front (cache-stable prefix) and shortens only the
+ * tail (persona, character, world, lore, context) when the plan budget is tight. This is the guard
+ * that stops a bloated card or lorebook from consuming the whole window and starving active memory.
  */
-function fitSystemPrompt(systemPrompt: string, _tokenBudget: number): { system: string; systemTokens: number } {
-  return { system: systemPrompt, systemTokens: estimateTokens(systemPrompt) };
+function fitSystemPrompt(systemPrompt: string, tokenBudget: number): { system: string; systemTokens: number } {
+  const budget = Math.max(20, Math.floor(tokenBudget));
+  const tokens = estimateTokens(systemPrompt);
+  if (tokens <= budget) return { system: systemPrompt, systemTokens: tokens };
+  // Keep everything up to (but not including) the length rule — the authority directive + card anchor.
+  const directiveEnd = systemPrompt.indexOf(LENGTH_RULE);
+  const head = directiveEnd > 0 ? systemPrompt.slice(0, directiveEnd) : systemPrompt;
+  const headTokens = estimateTokens(head);
+  if (headTokens >= budget) {
+    // Even the directive alone exceeds the budget: hard-truncate, but never drop the directive lead.
+    const system = truncateTokens(systemPrompt, budget);
+    return { system, systemTokens: estimateTokens(system) };
+  }
+  const tail = systemPrompt.slice(head.length);
+  const system = head + truncateTokens(tail, budget - headTokens);
+  return { system, systemTokens: estimateTokens(system) };
 }
 
 /**
  * Credit Protection packing: fits system + history into `inputBudget` tokens. The newest user message
- * always survives (truncated if needed); older messages are dropped or tail-trimmed.
+ * always survives (truncated if needed); older messages are dropped or tail-trimmed. `recentTurnFloor`
+ * reserves a guaranteed token allowance for the newest dialogue so bloated system/lore cannot starve it.
  */
 export function packWithinBudget(
   systemPrompt: string,
   history: Array<{ role: string; content: string }>,
   inputBudget: number,
+  recentTurnFloor = 0,
 ): { messages: LLMMessage[]; inputTokens: number } {
   const minForUser = 40;
-  const fitted = fitSystemPrompt(systemPrompt, Math.max(20, inputBudget - minForUser));
+  // Never let the floor exceed half the budget, and never let system packing eat below the floor.
+  const floor = Math.max(0, Math.min(recentTurnFloor, Math.floor(inputBudget * 0.5)));
+  const systemBudget = Math.max(20, inputBudget - Math.max(minForUser, floor));
+  const fitted = fitSystemPrompt(systemPrompt, systemBudget);
   const system = fitted.system;
   const systemTokens = fitted.systemTokens;
   let remaining = inputBudget - systemTokens;
@@ -590,10 +640,10 @@ export function packWithinBudget(
 export function assembleTierPayload(
   systemPrompt: string,
   allMessages: Array<{ role: string; content: string }>,
-  policy: Pick<PayloadPolicy, 'historyTurns' | 'inputBudget'>,
+  policy: Pick<PayloadPolicy, 'historyTurns' | 'inputBudget'> & { recentTurnFloor?: number },
 ): { messages: LLMMessage[]; inputTokens: number; windowed: number; purged: number } {
   const windowedMsgs = spliceDeletedMessages(allMessages);
-  const packed = packWithinBudget(systemPrompt, windowedMsgs, policy.inputBudget);
+  const packed = packWithinBudget(systemPrompt, windowedMsgs, policy.inputBudget, policy.recentTurnFloor ?? 0);
   if (packed.messages[0]?.role !== 'system') {
     packed.messages.unshift({ role: 'system', content: systemPrompt });
   }

@@ -8,6 +8,7 @@ import {
 } from '@/lib/subscribestar';
 import { ensureCreditRpcs } from '@/lib/ensure-credit-rpc';
 import { TIERS, type AccessStatus, type TierFeature, type TierId } from '@/lib/tiers';
+import { utcDay, nextUtcMidnight, textCreditLimitForTier } from '@/lib/credit-rules';
 import type { User } from '@prisma/client';
 
 // HARD GUARD: NEVER MODIFY OR STRIP IS_ADMIN PERMISSION CHECKS
@@ -25,15 +26,7 @@ export function effectiveTier(user: Pick<User, 'tier' | 'subscriptionStatus' | '
   return 'FREE';
 }
 
-export function utcDay(d = new Date()): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function nextUtcMidnight(): string {
-  const d = new Date();
-  d.setUTCHours(24, 0, 0, 0);
-  return d.toISOString();
-}
+export { utcDay } from '@/lib/credit-rules';
 
 /** API keys and provider proxies belong only to the whitelisted creator account. */
 export function isCreatorAdminUser(user: Pick<User, 'role' | 'email'>): boolean {
@@ -87,7 +80,7 @@ export function can(viewer: Viewer, feature: TierFeature): boolean {
 /** Server-side daily text credit limit for this viewer (Ultimate soft fair-use included). */
 export function textCreditLimit(viewer: Viewer): number | null {
   if (viewer.isAdmin) return null;
-  return TIERS[viewer.tier].dailyCredits;
+  return textCreditLimitForTier(viewer.tier);
 }
 
 export function contextBudget(viewer: Viewer, modelWindow: number): number {

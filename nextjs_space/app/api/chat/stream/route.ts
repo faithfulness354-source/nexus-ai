@@ -25,7 +25,7 @@ import {
 import { TIERS, isProModel, clampSampling, SAMPLING_LIMITS } from '@/lib/tiers';
 import { acquireSlot, laneFor, QueueTimeoutError } from '@/lib/priority-queue';
 import { stripSceneTags } from '@/lib/scene-tags';
-import { applyScripts, trimIncompleteTail, fillMacros, formatPersona, personaAnchor, pickPersona, selectLore, formatLoreContext, type LorePlacement } from '@/lib/hubs';
+import { applyScripts, trimIncompleteTail, fillMacros, formatPersona, personaAnchor, pickPersona, selectLore, formatLoreContext, LORE_TOKEN_BUDGET, type LorePlacement } from '@/lib/hubs';
 import { personaDto } from '@/lib/persona-server';
 import { unpackList } from '@/lib/hub-server';
 import { compilePerceivedAppearance } from '@/lib/persona-appearance';
@@ -53,7 +53,7 @@ import {
 import { cacheableSystemBlocks, openRouterSessionId } from '@/lib/llm/openrouter-cache';
 import {
   payloadPolicy, minify, fullCharacterPrompt, trackedMeters, progressionStatus, parseMeterValues, assembleTierPayload,
-  OUTPUT_FLOOR_TOKENS, OUTPUT_CEILING_TOKENS, buildCacheableSystemPrompt,
+  OUTPUT_FLOOR_TOKENS, OUTPUT_CEILING_TOKENS, buildCacheableSystemPrompt, HISTORY_MESSAGE_LIMIT,
 } from '@/lib/payload-router';
 import { commitWorldTurn, loadWorldPrompt } from '@/lib/world/engine';
 
@@ -395,8 +395,10 @@ export async function POST(request: NextRequest) {
       (b.scope === 'PERSONA' && !!persona && unpackList(b.personaIds).includes(persona.id)));
     let loreText = '';
     // Heavy lorebook entries are keyword-scanned against the last 4 turns only, not the whole thread.
+    // The lore budget is capped by the plan so a large lorebook cannot crowd out active memory.
     if (books.length) {
       const recent = [...windowForModel(storedMessages, CONDITIONAL_WINDOW).map((m) => m.content), content];
+      const loreBudget = Math.max(200, Math.min(LORE_TOKEN_BUDGET, Math.floor(policy.inputBudget * 0.25)));
       const lore = selectLore(books.flatMap((b) => b.entries.map((entry) => ({
         title: entry.title,
         keys: unpackList(entry.keys),
@@ -407,7 +409,7 @@ export async function POST(request: NextRequest) {
         enabled: entry.enabled,
         constant: entry.constant,
         placement: (entry.placement === 'personality' || entry.placement === 'scenario' || entry.placement === 'example_dialogs' ? entry.placement : 'default') as LorePlacement,
-      }))), recent);
+      }))), recent, loreBudget);
       loreText = formatLoreContext(lore);
     }
     if (can(viewer, 'customPrompts')) {
@@ -457,8 +459,14 @@ export async function POST(request: NextRequest) {
     const historyWithUser = isRegenerate
       ? historyForModel
       : [...historyForModel, { role: 'user', content: messageContent(content) }];
-    // Sliding window: send the system prompt, summary, and only the last 12 turns verbatim.
-    const windowedHistory = windowForModel(historyWithUser, LIVE_WINDOW_MESSAGES);
+    // Sliding window: send the system prompt, summary, and only the newest turns verbatim.
+    // The window scales with the plan (bounded by the documented hard cap) so higher tiers keep
+    // more live dialogue, while the rolling summary carries everything older.
+    const liveWindow = Math.max(
+      LIVE_WINDOW_MESSAGES,
+      Math.min(HISTORY_MESSAGE_LIMIT * 2, policy.historyTurns * 2),
+    );
+    const windowedHistory = windowForModel(historyWithUser, liveWindow);
     const payload = assembleTierPayload(systemPrompt, windowedHistory, policy);
     const contextMessages = payload.messages.filter((message) => message.role === 'system' || message.content.trim());
     const turnUsage = resolveChatContext(
@@ -587,7 +595,7 @@ export async function POST(request: NextRequest) {
                 messages: finished,
                 previous: priorSummary,
                 upTo: conversationSummary.upTo,
-                windowSize: LIVE_WINDOW_MESSAGES,
+                windowSize: liveWindow,
                 charName,
                 userName,
               });

@@ -227,3 +227,94 @@ create index if not exists memories_embedding_hnsw
 revoke all on table public.world_states from anon, authenticated;
 revoke all on table public.memories from anon, authenticated;
 
+-- ---------------------------------------------------------------------------
+-- Credit enforcement + SubscribeStar billing (nexus schema).
+-- The Prisma-managed tables live in the `nexus` schema (see commit 3fcc377).
+-- These are idempotent, additive-only statements that mirror the runtime healers
+-- in lib/ensure-credit-rpc.ts and lib/subscribestar.ts, so a fresh project and a
+-- recovered project converge on the same shape. No drops, no data deletes.
+-- ---------------------------------------------------------------------------
+create schema if not exists nexus;
+
+-- Daily text + image credit counters and the legacy/current billing columns.
+alter table nexus."User" add column if not exists "creditsUsed" integer not null default 0;
+alter table nexus."User" add column if not exists "creditsDay" text not null default '';
+alter table nexus."User" add column if not exists "imageCreditsUsed" integer not null default 0;
+alter table nexus."User" add column if not exists "imageCreditsDay" text not null default '';
+alter table nexus."User" add column if not exists "subscribeStarId" text;
+alter table nexus."User" add column if not exists "subscribeStarUsername" text;
+alter table nexus."User" add column if not exists "subscribeStarPaidUntil" timestamp(3);
+alter table nexus."User" add column if not exists "subscribeStarTierId" text;
+-- Legacy PayPal id is retained but always cleared on SubscribeStar activation.
+alter table nexus."User" add column if not exists "paypalSubscriptionId" text;
+create unique index if not exists "User_subscribeStarId_key" on nexus."User" ("subscribeStarId");
+
+-- SubscribeStar mirror columns on the public profile row.
+alter table public.profiles add column if not exists subscribestar_id text;
+alter table public.profiles add column if not exists subscribestar_paid_until timestamptz;
+alter table public.profiles add column if not exists subscribestar_username text;
+alter table public.profiles add column if not exists subscribestar_tier_id text;
+create index if not exists profiles_subscribestar_id_idx on public.profiles (subscribestar_id);
+
+-- Atomic daily credit consume/refund. Matches lib/ensure-credit-rpc.ts exactly.
+create or replace function nexus.consume_daily_credit(p_user_id text, p_day text, p_limit integer)
+returns boolean language plpgsql as $$
+declare
+  rows_updated integer;
+begin
+  update nexus."User"
+    set "creditsDay" = p_day, "creditsUsed" = 1
+    where id = p_user_id and ("creditsDay" is distinct from p_day);
+  get diagnostics rows_updated = row_count;
+  if rows_updated > 0 then return true; end if;
+
+  if p_limit is null or p_limit < 0 then
+    update nexus."User" set "creditsUsed" = "creditsUsed" + 1
+      where id = p_user_id and "creditsDay" = p_day;
+    get diagnostics rows_updated = row_count;
+    return rows_updated > 0;
+  end if;
+
+  update nexus."User" set "creditsUsed" = "creditsUsed" + 1
+    where id = p_user_id and "creditsDay" = p_day and "creditsUsed" < p_limit;
+  get diagnostics rows_updated = row_count;
+  return rows_updated > 0;
+end;
+$$;
+
+create or replace function nexus.refund_daily_credit(p_user_id text, p_day text)
+returns void language plpgsql as $$
+begin
+  update nexus."User" set "creditsUsed" = "creditsUsed" - 1
+    where id = p_user_id and "creditsDay" = p_day and "creditsUsed" > 0;
+end;
+$$;
+
+create or replace function nexus.consume_image_credit(p_user_id text, p_day text, p_limit integer)
+returns boolean language plpgsql as $$
+declare
+  rows_updated integer;
+begin
+  if p_limit is null or p_limit <= 0 then return false; end if;
+
+  update nexus."User"
+    set "imageCreditsDay" = p_day, "imageCreditsUsed" = 1
+    where id = p_user_id and ("imageCreditsDay" is distinct from p_day);
+  get diagnostics rows_updated = row_count;
+  if rows_updated > 0 then return true; end if;
+
+  update nexus."User" set "imageCreditsUsed" = "imageCreditsUsed" + 1
+    where id = p_user_id and "imageCreditsDay" = p_day and "imageCreditsUsed" < p_limit;
+  get diagnostics rows_updated = row_count;
+  return rows_updated > 0;
+end;
+$$;
+
+create or replace function nexus.refund_image_credit(p_user_id text, p_day text)
+returns void language plpgsql as $$
+begin
+  update nexus."User" set "imageCreditsUsed" = "imageCreditsUsed" - 1
+    where id = p_user_id and "imageCreditsDay" = p_day and "imageCreditsUsed" > 0;
+end;
+$$;
+
