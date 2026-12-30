@@ -98,7 +98,41 @@ export function pickCandidate(list: Candidate[]): Candidate | null {
 
 export function imagesInText(text: string | null | undefined): string[] {
   const out: string[] = [];
-  for (const m of String(text ?? '').matchAll(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi)) out.push(m[1]);
-  for (const m of String(text ?? '').matchAll(/!\[[^\]]*\]\(\s*([^)\s]+)/g)) out.push(m[1]);
-  return out;
+  const src = String(text ?? '');
+  for (const m of src.matchAll(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi)) out.push(m[1]);
+  for (const m of src.matchAll(/!\[[^\]]*\]\(\s*([^)\s]+)/g)) out.push(m[1]);
+  // Bios also render a bare image URL on its own line.
+  for (const m of src.matchAll(/^[ \t]*(https:\/\/\S+?\.(?:png|jpe?g|webp|gif|avif)(?:\?\S*)?)[ \t]*$/gim)) out.push(m[1]);
+  return [...new Set(out)];
+}
+
+/** Upload routes rewrite punctuation differently, so compare names loosely. */
+export function sameStem(a: string, b: string): boolean {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return norm(a) !== '' && norm(a) === norm(b);
+}
+
+/**
+ * The untransformed address behind a CDN or resize URL, or null when the URL
+ * carries no crop/resize transform.
+ */
+export function untransformedUrl(url: string): string | null {
+  let u: URL;
+  try { u = new URL(url, 'https://local.invalid'); } catch { return null; }
+  const finish = () => (url.startsWith('/') ? u.pathname + u.search + u.hash : u.toString());
+  if (u.pathname === '/_next/image' || u.pathname === '/_vercel/image') {
+    return u.searchParams.get('url') || null;
+  }
+  let changed = false;
+  if (u.pathname.includes('/storage/v1/render/image/')) {
+    u.pathname = u.pathname.replace('/storage/v1/render/image/', '/storage/v1/object/');
+    changed = true;
+  }
+  for (const key of [...u.searchParams.keys()]) {
+    if (/^(w|h|width|height|crop|fit|resize|quality|q|format|fm|auto|dpr)$/i.test(key)) {
+      u.searchParams.delete(key);
+      changed = true;
+    }
+  }
+  return changed ? finish() : null;
 }
