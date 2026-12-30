@@ -72,7 +72,7 @@ export function CharacterCard({ id, name, title, summary, scenario, creator, tag
       <Link href={`/characters/${id}`} className="absolute inset-0 z-10 touch-manipulation" aria-label={`View ${name}`} />
 
       {/* Square frame matches typical 1024² card art; CardCoverImage adapts tall/wide fits. */}
-      <div className="relative aspect-square overflow-hidden bg-secondary">
+      <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-secondary">
         {cover ? (
           <CardCoverImage
             src={cover}

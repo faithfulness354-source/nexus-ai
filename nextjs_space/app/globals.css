@@ -365,17 +365,55 @@
   -webkit-mask: none !important;
   mask: none !important;
   transform: none !important;
+  translate: none !important;
+  rotate: none !important;
+  scale: none !important;
+  zoom: 1 !important;
+  position: static !important;
+  min-width: 0 !important;
+  flex-shrink: 1 !important;
+  margin-top: 0.4em !important;
+  margin-bottom: 0.4em !important;
 }
+.rich-content img[style*="margin"], .rich-content img[class*="-m"] {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+/* Wrappers around an image must grow with it, or an outer clipping panel cuts it off. */
 .rich-content :has(img) {
   overflow: visible !important;
   max-height: none !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
   clip-path: none !important;
+  clip: auto !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  transform: none !important;
+  translate: none !important;
+  rotate: none !important;
+  scale: none !important;
+  zoom: 1 !important;
+  contain: none !important;
+  content-visibility: visible !important;
+  aspect-ratio: auto !important;
+  grid-template-rows: none !important;
+  flex-wrap: wrap !important;
+  flex-shrink: 1 !important;
 }
-.rich-content :has(img)[style*="height"] {
+.rich-content :has(img):not(td):not(th):not(tr) {
   height: auto !important;
 }
-.rich-content img[style*="absolute"], .rich-content img[style*="fixed"] {
+.rich-content :has(img)[style*="absolute" i], .rich-content :has(img)[style*="fixed" i],
+.rich-content :has(img).absolute, .rich-content :has(img).fixed {
   position: static !important;
+}
+.rich-content :has(img)[style*="relative" i] {
+  inset: auto !important;
+}
+.rich-content :has(img)[style*="-"][style*="margin" i] {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
 }
 .sovereign-slash { clip-path: polygon(0 0, 100% 0, 85% 100%, 0% 100%); }
 @media (prefers-reduced-motion: reduce) {

@@ -31,6 +31,8 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
   const name = profile.displayName || profile.username || 'Creator';
   const alloy = profile.bannerNameColor === ROYAL_BLUE_ALLOY;
   const bannerVideo = profile.bannerMediaType === 'video' && !!profile.bannerVideoUrl;
+  // The avatar row overlaps the banner by 2.5rem, so image banners reserve that strip below the picture.
+  const bannerImage = !bannerVideo && !!profile.banner;
   const backdropVideo = profile.profileBgType === 'video' && !!profile.profileBgVideoUrl;
   const [dim, setDim] = useState(typeof profile.profileCardOpacity === 'number' ? profile.profileCardOpacity : 35);
   const [editing, setEditing] = useState(false);
@@ -50,14 +52,14 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
       )}
 
       <div className="relative z-10 flex flex-col">
-        <div className="relative h-52 w-full overflow-hidden">
-          <div className="absolute inset-0" style={{ backgroundImage: theme.gradient }} />
+        <div className={cn('relative w-full overflow-hidden', bannerImage ? 'min-h-52 bg-background pb-12' : 'h-52')}>
+          {!bannerImage && <div className="absolute inset-0" style={{ backgroundImage: theme.gradient }} />}
           {bannerVideo ? (
             <video autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: bannerFocusPosition(profile.bannerPositionY) }} src={profile.bannerVideoUrl} />
           ) : profile.banner ? (
-            <img src={profile.banner} alt="" loading="lazy" decoding="async" className={cn('absolute inset-0 h-full w-full object-cover', profile.bannerAnimated && 'profile-banner-drift')} style={{ objectPosition: bannerFocusPosition(profile.bannerPositionY) }} />
+            <CardCoverImage src={profile.banner} alt="" loading="eager" className="min-h-40 w-full" naturalClassName="max-h-[60vh]" backdropClassName={profile.bannerAnimated ? 'profile-banner-drift' : undefined} />
           ) : null}
-          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />
+          {!bannerImage && <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />}
         </div>
 
         <div className="flex flex-col gap-3 px-4">
@@ -114,7 +116,7 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
           {picks.length > 0 && (
             <section>
               <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold"><Pin className="h-4 w-4" style={{ color: theme.accent }} /> Top 8 Picks</h2>
-              <div className="flex snap-x gap-3 overflow-x-auto pb-2">
+              <div className="-mx-1 -mt-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-2">
                 {picks.map((item) => (
                   <div key={item.id} className="w-40 shrink-0 snap-start">
                     <MobileCard item={item} canEdit={canEditCard(item)} />

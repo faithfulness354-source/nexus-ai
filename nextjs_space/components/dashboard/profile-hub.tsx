@@ -291,8 +291,8 @@ export function ProfileHub() {
                 <p className="mt-1 text-[11px] text-muted-foreground">MP4 or WebM. It loops muted inside the banner.</p>
               </div>
             </div>
-            <ImageField shape="banner" value={p.banner} positionY={p.bannerPositionY} onChange={(banner) => set({ banner, bannerMediaType: banner ? 'image' : p.bannerMediaType, bannerPositionY: banner ? p.bannerPositionY : 0 })} label="Profile banner" />
-            {(p.banner || p.bannerVideoUrl) && (
+            <ImageField shape="banner" value={p.banner} onChange={(banner) => set({ banner, bannerMediaType: banner ? 'image' : p.bannerMediaType, bannerPositionY: banner ? p.bannerPositionY : 0 })} label="Profile banner" />
+            {p.bannerMediaType === 'video' && p.bannerVideoUrl && (
               <div>
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="banner-focus">Banner focus</Label>
@@ -310,7 +310,7 @@ export function ProfileHub() {
                   aria-valuemax={100}
                   aria-valuenow={p.bannerPositionY}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">Drag to choose which part of a tall image stays visible. The default sits 15% from the top, so faces are not cut off.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Drag to choose which part of a tall video stays visible. The default sits 15% from the top, so faces are not cut off.</p>
               </div>
             )}
             <div className="settings-panel space-y-3 rounded-xl bg-secondary/30 p-3">

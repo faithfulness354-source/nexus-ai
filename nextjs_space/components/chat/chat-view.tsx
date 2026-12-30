@@ -293,7 +293,9 @@ export function ChatView({ characterId }: ChatViewProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = useCallback(() => {
-    messagesEndRef?.current?.scrollIntoView?.({ behavior: 'smooth' });
+    // Scroll only the message list. scrollIntoView also scrolls the page and pushes the header off screen.
+    const list = messagesEndRef.current?.parentElement?.parentElement;
+    list?.scrollTo?.({ top: list.scrollHeight, behavior: 'smooth' });
   }, []);
 
   // Load character
@@ -1011,7 +1013,7 @@ export function ChatView({ characterId }: ChatViewProps) {
                   <span className="hidden sm:inline max-w-[9rem] truncate">Change Persona</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuContent align="end" className="max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-60 overflow-y-auto">
                 <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Chatting as {userDisplayName || 'You'}</p>
                 {personas.length === 0 && (
                   <p className="px-2 pb-2 text-xs text-muted-foreground">No personas yet.</p>
@@ -1095,7 +1097,7 @@ export function ChatView({ characterId }: ChatViewProps) {
       />
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="w-full max-w-3xl mx-auto py-4">
           {activeMessages.map((msg: ChatMessage, position: number) => {
             const snap = meterStates?.[msg.index];

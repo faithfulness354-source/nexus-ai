@@ -17,7 +17,7 @@ function CreatorBadge() {
     >
       <Crown className="h-3.5 w-3.5" />
       <span className="hidden sm:inline">Creator / Admin</span>
-      <span className="sm:hidden">Admin</span>
+      <span className="sr-only sm:hidden">Admin</span>
     </Link>
   );
 }
@@ -62,7 +62,7 @@ export function AppHeader({ left, center, right, hideProfile }: AppHeaderProps) 
   return (
     <>
       <header
-        className="sticky top-0 z-40 box-border flex w-full max-w-full shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-background/85 px-2 backdrop-blur-md sm:h-14 sm:gap-2 sm:px-4"
+        className="sticky top-0 z-40 box-border flex w-full max-w-full shrink-0 flex-wrap items-center gap-1.5 overflow-hidden border-b border-border bg-background/85 px-2 pb-1 backdrop-blur-md sm:gap-2 sm:px-4"
         style={{
           paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
           minHeight: 'calc(3.5rem + max(0.5rem, env(safe-area-inset-top)))',
@@ -77,7 +77,8 @@ export function AppHeader({ left, center, right, hideProfile }: AppHeaderProps) 
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="flex min-w-0 flex-1 items-center overflow-hidden">
+        {/* Keep room for a 36px avatar plus padding; the actions wrap to a new row before they squeeze it. */}
+        <div className="flex min-w-[3rem] flex-1 basis-12 items-center overflow-hidden">
           {left ?? (
             <Link href="/" className="flex min-w-0 items-center gap-1.5">
               <Sparkles className="h-5 w-5 shrink-0 text-primary sm:h-6 sm:w-6" />
@@ -87,7 +88,7 @@ export function AppHeader({ left, center, right, hideProfile }: AppHeaderProps) 
         </div>
         {center && <div className="hidden min-w-0 flex-1 justify-center px-2 md:flex lg:px-6"><div className="w-full max-w-xl">{center}</div></div>}
         {(right || !hideProfile || status?.isAdmin) && (
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
             {status?.isAdmin ? <CreatorBadge /> : <CreditsPill />}
             {right}
             {!hideProfile && <ProfileMenu onOpenDrawer={openDrawer} />}

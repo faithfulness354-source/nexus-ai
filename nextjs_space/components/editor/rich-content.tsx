@@ -15,11 +15,47 @@ export function renderRich(source: string): string {
   const html = looksLikeHtml(raw)
     ? promoted
     : marked.parse(promoted, { async: false }) as string;
-  return DOMPurify.sanitize(html, {
+  const config = {
     ADD_TAGS: ['img'],
     ADD_ATTR: ['target', 'src', 'alt', 'title', 'width', 'height'],
     FORBID_TAGS: ['script', 'style', 'iframe', 'form', 'input', 'object', 'embed'],
-  });
+  };
+  const clean = DOMPurify.sanitize(html, config);
+  // Re-sanitize after rewriting so reparsed markup cannot reintroduce anything unsafe.
+  return /<img\b/i.test(clean) ? DOMPurify.sanitize(unclipImages(clean), config) : clean;
+}
+
+const IMPORTANT_DECL = /[^;:{}]+:[^;{}]*!\s*important[^;]*;?/gi;
+const IMAGE_LAYOUT = ['object-fit', 'object-position', 'max-width', 'min-width', 'min-height', 'clip-path', 'clip', 'mask', 'mask-image', '-webkit-mask', '-webkit-mask-image', 'transform', 'translate', 'rotate', 'scale', 'zoom', 'position', 'inset', 'top', 'right', 'bottom', 'left', 'flex', 'flex-shrink', 'flex-basis'];
+const WRAPPER_LAYOUT = ['overflow', 'overflow-x', 'overflow-y', 'height', 'max-height', 'max-width', 'min-width', 'aspect-ratio', 'clip-path', 'clip', 'mask', 'mask-image', '-webkit-mask', '-webkit-mask-image', 'transform', 'translate', 'rotate', 'scale', 'zoom', 'contain', 'content-visibility', 'inset', 'top', 'right', 'bottom', 'left', 'grid-template-rows', 'grid-auto-rows', 'flex-wrap', 'flex-shrink', '-webkit-line-clamp', 'line-clamp'];
+
+function relax(el: HTMLElement, props: string[]) {
+  const raw = el.getAttribute('style');
+  if (!raw) return;
+  // Inline !important beats every stylesheet rule, so drop those declarations first.
+  el.setAttribute('style', raw.replace(IMPORTANT_DECL, ''));
+  const style = el.style;
+  for (const prop of props) style.removeProperty(prop);
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    if (style.getPropertyValue(`margin-${side}`).trim().startsWith('-')) style.removeProperty(`margin-${side}`);
+  }
+  if (el.tagName !== 'IMG' && /absolute|fixed/.test(style.position)) style.removeProperty('position');
+}
+
+/** Removes authored layout that would crop an image. Only the rendered copy changes. */
+function unclipImages(html: string): string {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const seen = new Set<Element>();
+  for (const img of Array.from(tpl.content.querySelectorAll('img'))) {
+    relax(img, IMAGE_LAYOUT);
+    for (let el = img.parentElement; el && !seen.has(el); el = el.parentElement) {
+      seen.add(el);
+      relax(el, WRAPPER_LAYOUT);
+      el.removeAttribute('height');
+    }
+  }
+  return tpl.innerHTML;
 }
 
 let hooked = false;

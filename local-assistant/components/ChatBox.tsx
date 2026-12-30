@@ -139,7 +139,7 @@ export function ChatBox({
           {mode === 'image' && sourceImage && (
             <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-ink-800/60 p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={sourceImage} alt="img2img source" className="h-14 w-14 rounded-lg object-cover" />
+              <img src={sourceImage} alt="img2img source" className="h-14 w-14 shrink-0 rounded-lg bg-black/40 object-contain" />
               <p className="text-xs text-mist-400">
                 Source attached — Forge will run img2img with FaceID. Clear the source to generate a fresh txt2img from the prompt alone.
               </p>

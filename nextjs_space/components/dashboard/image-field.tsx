@@ -4,18 +4,16 @@ import { useRef, useState } from 'react';
 import { ImagePlus, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { uploadImage } from '@/lib/upload-client';
-import { bannerFocusPosition } from '@/lib/profile';
 import { cn } from '@/lib/utils';
 import { CardCoverImage } from '@/components/gallery/card-cover-image';
 
 /** Click-to-upload image slot (avatar circle or wide banner). */
-export function ImageField({ value, onChange, shape = 'circle', label, className, positionY = 0 }: {
+export function ImageField({ value, onChange, shape = 'circle', label, className }: {
   value: string | null;
   onChange: (url: string | null) => void;
   shape?: 'circle' | 'banner';
   label: string;
   className?: string;
-  positionY?: number;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +34,7 @@ export function ImageField({ value, onChange, shape = 'circle', label, className
   }
 
   return (
-    <div className={cn('relative group', shape === 'circle' ? 'h-24 w-24' : 'w-full aspect-[3/1]', className)}>
+    <div className={cn('relative group', shape === 'circle' ? 'h-24 w-24 shrink-0' : value ? 'w-full' : 'w-full aspect-[3/1]', className)}>
       <button
         type="button"
         aria-label={label}
@@ -49,12 +47,7 @@ export function ImageField({ value, onChange, shape = 'circle', label, className
         {value && shape === 'circle' ? (
           <CardCoverImage src={value} alt={label} className="absolute inset-0 h-full w-full" />
         ) : value ? (
-          <img
-            src={value}
-            alt={label}
-            className="absolute inset-0 h-full w-full object-cover object-top"
-            style={{ objectPosition: bannerFocusPosition(positionY) }}
-          />
+          <CardCoverImage src={value} alt={label} className="min-h-32 w-full" naturalClassName="max-h-80" />
         ) : <ImagePlus className="h-6 w-6 text-muted-foreground" />}
         <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs font-medium text-white">
           {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : value ? 'Change' : 'Upload'}

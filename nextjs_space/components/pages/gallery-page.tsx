@@ -284,7 +284,7 @@ export function GalleryPage() {
             <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold tracking-tight">
               <Pin className="h-4 w-4 text-primary" /> Top 8 Picks
             </h2>
-            <div className="flex gap-3 overflow-x-auto pb-2">
+            <div className="-mx-1 -mt-2 flex gap-3 overflow-x-auto px-1 pt-2 pb-2">
               {picks.map((item) => (
                 <div key={item.id} className="w-56 shrink-0">
                   <CharacterCard {...item} audioUrl={cardAudioTrack(item)} canEdit={!!access?.isCreatorAdmin || item.ownerId === access?.userId} showVisibility={!!access?.isCreatorAdmin || item.ownerId === access?.userId} />

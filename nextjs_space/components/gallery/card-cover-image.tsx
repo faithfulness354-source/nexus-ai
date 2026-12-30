@@ -17,6 +17,8 @@ interface CardCoverImageProps {
    */
   naturalClassName?: string;
   loading?: 'lazy' | 'eager';
+  /** Extra classes for the decorative backdrop, such as a drift animation. */
+  backdropClassName?: string;
 }
 
 /**
@@ -34,6 +36,7 @@ export function CardCoverImage({
   onError,
   naturalClassName,
   loading = 'lazy',
+  backdropClassName,
 }: CardCoverImageProps) {
   return (
     <span
@@ -50,7 +53,7 @@ export function CardCoverImage({
         loading={loading}
         decoding="async"
         draggable={false}
-        className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-md brightness-50"
+        className={cn('pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-md brightness-50', backdropClassName)}
       />
       <img
         key={imgKey || src}
