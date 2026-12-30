@@ -2,6 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { prisma } from '@/lib/db';
 import { USER_COLUMN_STATEMENTS } from '@/lib/user-columns';
+import { PRODUCTION_ORIGIN, publicOrigin } from '@/lib/recovery-shared';
 import { TIERS, type PaidTierId, type TierId } from '@/lib/tiers';
 
 /** Adult site host used for OAuth, token exchange, GraphQL, and marketing links. */
@@ -22,7 +23,10 @@ export const COST_CENTS_TO_TIER: Record<number, PaidTierId> = {
 
 export function siteUrl(): string {
   const raw = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || '').trim().replace(/\/$/, '');
-  return raw || 'http://localhost:3000';
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+    return publicOrigin(process.env.NEXT_PUBLIC_SITE_URL) ?? publicOrigin(process.env.NEXTAUTH_URL) ?? PRODUCTION_ORIGIN;
+  }
+  return raw || PRODUCTION_ORIGIN;
 }
 
 export function subscribeStarProfileUrl(): string {

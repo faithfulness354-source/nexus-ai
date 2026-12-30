@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const user = await findAccountByEmail(email);
     if (user || isWhitelistedEmail(email)) {
       await sendRecoveryLink({
-        channel, purpose: 'reset', email, userId: user?.id ?? null, request, origin: body?.origin,
+        channel, purpose: 'reset', email, userId: user?.id ?? null, request, emailRedirectTo: body?.emailRedirectTo ?? body?.origin,
         next: safeCallback(String(body?.callbackUrl ?? '/')), mail: RESET_MAIL,
       });
     }

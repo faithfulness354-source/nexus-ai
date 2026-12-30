@@ -9,6 +9,7 @@ const PUBLIC_PAGES = [
   '/forgot-password',
   '/reset-password',
   '/magic-link',
+  '/auth/callback',
   ENTRY_GATE_PATH,
   '/terms',
   '/privacy',
@@ -19,7 +20,7 @@ const PUBLIC_PAGES = [
   '/welcome-subscriber',
 ];
 
-const AUTH_PAGES = ['/login', '/signup', '/forgot-password', '/reset-password', '/magic-link', ENTRY_GATE_PATH];
+const AUTH_PAGES = ['/login', '/signup', '/forgot-password', '/reset-password', '/magic-link', '/auth/callback', ENTRY_GATE_PATH];
 
 const matches = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 

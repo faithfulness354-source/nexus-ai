@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { safeCallback } from '@/lib/entry-gate';
 import { authErrorMessage, postAuth, readAuthResponse } from '@/lib/auth-client';
-import { clientRecoveryOrigin, normalizeEmail } from '@/lib/recovery-shared';
+import { AUTH_CALLBACK_URL, normalizeEmail } from '@/lib/recovery-shared';
 import { RecoveryLinkSent } from '@/components/auth/recovery-link';
 
 function SentNotice({ email, what }: { email: string; what: string }) {
@@ -39,7 +39,7 @@ export function EmailRequestForm({ kind, callbackUrl }: { kind: 'reset' | 'magic
     setError('');
     setLoading(true);
     try {
-      const data = await postAuth(kind === 'reset' ? '/api/account/forgot-password' : '/api/account/magic-link', { email: normalizeEmail(email), callbackUrl: safeCallback(callbackUrl), origin: clientRecoveryOrigin() }, 'Could not send the email');
+      const data = await postAuth(kind === 'reset' ? '/api/account/forgot-password' : '/api/account/magic-link', { email: normalizeEmail(email), callbackUrl: safeCallback(callbackUrl), emailRedirectTo: AUTH_CALLBACK_URL }, 'Could not send the email');
       setPasteLink(data?.mode === 'link');
       setSent(true);
     } catch (err: any) {
@@ -158,7 +158,8 @@ export function MagicLinkSignIn({ token, callbackUrl }: { token: string; callbac
     signIn('magic-link', { token, redirect: false })
       .then((result) => {
         if (result?.error && result.error !== 'CredentialsSignin') throw new Error(`Sign-in failed (${result.error}). Request a new link or try again shortly.`);
-        if (!result || result.error) throw new Error('This sign-in link is invalid or has expired.');
+        if (!result) throw new Error('The sign-in service did not respond. Try again shortly.');
+        if (result.error) throw new Error(`This sign-in link is invalid or has expired (${result.code || result.error}).`);
         window.location.href = safeCallback(callbackUrl);
       })
       .catch((err: any) => {

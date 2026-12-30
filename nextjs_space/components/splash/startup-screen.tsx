@@ -1,23 +1,33 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { strayRecoveryTarget } from '@/lib/recovery-shared';
 
 const EDGE = '#000';
+/** The intro video carries its own AAC audio track. */
 const SRC = '/splash/intro.mp4';
+/** Recovery links go straight to their form. */
+const SKIP_PATHS = ['/auth/callback', '/reset-password'];
 
 type Props = { onComplete?: () => void };
+type Phase = 'starting' | 'waiting' | 'playing' | 'failed';
+
+const describe = (err: unknown) => (err instanceof Error ? `${err.name}: ${err.message}` : String(err));
 
 export function StartupSplash({ onComplete }: Props) {
   const [open, setOpen] = useState(true);
-  const [shown, setShown] = useState(false);
+  const [phase, setPhase] = useState<Phase>('starting');
+  const [problem, setProblem] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const done = useRef(false);
   const started = useRef(false);
+  const completeRef = useRef(onComplete);
+  useEffect(() => { completeRef.current = onComplete; }, [onComplete]);
 
-  function finish() {
+  const finish = useCallback(() => {
     if (done.current) return;
     done.current = true;
-    onComplete?.();
+    completeRef.current?.();
     setOpen(false);
     const video = videoRef.current;
     if (!video) return;
@@ -25,106 +35,89 @@ export function StartupSplash({ onComplete }: Props) {
       video.pause();
       video.removeAttribute('src');
       video.load();
-    } catch {
-      /* The picture is already dismissed. Releasing the file is best-effort. */
+    } catch (err) {
+      console.warn('Splash video cleanup failed:', describe(err));
     }
-  }
+  }, []);
+
+  const markStarted = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || done.current) return;
+    started.current = true;
+    video.classList.add('nexus-splash-live');
+    setProblem('');
+    setPhase('playing');
+  }, []);
+
+  /** Always plays with sound. Must run synchronously inside a click handler to satisfy autoplay rules. */
+  const playWithSound = useCallback((fromGesture: boolean) => {
+    const video = videoRef.current;
+    if (!video || done.current) return;
+    video.defaultMuted = false;
+    video.muted = false;
+    video.removeAttribute('muted');
+    video.volume = 1;
+    const fail = (err: unknown) => {
+      if (done.current || started.current) return;
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'AbortError') return;
+      if (name === 'NotAllowedError' && !fromGesture) {
+        console.info('Splash audio needs a click before it can play.');
+        setPhase('waiting');
+        return;
+      }
+      console.error('Splash playback failed:', describe(err));
+      setProblem(name === 'NotAllowedError' ? 'Your browser blocked playback. Try again or skip.' : 'The intro could not be played.');
+      setPhase(name === 'NotAllowedError' ? 'waiting' : 'failed');
+    };
+    try {
+      const attempt = video.play();
+      if (attempt) attempt.then(markStarted, fail);
+      else markStarted();
+    } catch (err) {
+      fail(err);
+    }
+  }, [markStarted]);
 
   function onVideoError() {
     const video = videoRef.current;
     if (!video || done.current) return;
     if (video.error?.code === MediaError.MEDIA_ERR_ABORTED) return;
-    console.warn('Splash video could not play:', video.error?.message || 'media error');
+    console.error(`Splash video ${SRC} failed to load:`, video.error?.code, video.error?.message || 'media error');
+    setProblem('The intro could not be loaded.');
+    setPhase('failed');
   }
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-
-    const closeAfterPlay = () => {
-      if (!started.current) return;
+    const { pathname, search, hash } = window.location;
+    if (SKIP_PATHS.includes(pathname) || (pathname === '/magic-link' && /[?&](token|token_hash|code)=/.test(search)) || strayRecoveryTarget(pathname, search, hash) || /[#&](access_token|error_code)=/.test(hash)) {
       finish();
-    };
-    const native = document.documentElement.getAttribute('data-native-app') === '1';
-    let triedSound = false;
-    const withSound = () => {
-      if (triedSound) return;
-      triedSound = true;
-      video.defaultMuted = false;
-      video.muted = false;
-      video.volume = 1;
-      if (video.paused) {
-        video.muted = true;
-        void video.play().catch(() => {});
-      }
-    };
-    const markStarted = () => {
-      if (done.current) return;
-      started.current = true;
-      video.classList.add('nexus-splash-live');
-      setShown(true);
-      withSound();
-    };
-    const startPlayback = () => {
-      if (done.current) return;
-      video.controls = false;
-      video.removeAttribute('controls');
-      video.volume = 1;
-      if (native) {
-        video.muted = true;
-        void video.play().then(markStarted).catch((err) => {
-          if (done.current || started.current) return;
-          console.warn('Splash video play blocked, keeping the splash up:', err);
-        });
-        return;
-      }
-      video.defaultMuted = false;
-      video.muted = false;
-      void video.play().then(markStarted).catch(() => {
-        if (done.current || started.current) return;
-        video.muted = true;
-        void video.play().then(markStarted).catch((err) => {
-          console.warn('Splash video play blocked, keeping the splash up:', err);
-        });
-      });
-    };
+      return;
+    }
 
     video.parentElement?.setAttribute('data-splash', 'live');
-    video.addEventListener('ended', closeAfterPlay);
-    video.addEventListener('playing', markStarted);
+    if (video.error) onVideoError();
+    else if (!video.paused && video.currentTime > 0) markStarted();
+    else playWithSound(false);
+
     const watch = window.setInterval(() => {
       if (!started.current || done.current) return;
       const duration = video.duration;
       if (!Number.isFinite(duration) || duration < 1) return;
-      if (video.ended || video.currentTime >= duration - 0.2) closeAfterPlay();
+      if (video.ended || video.currentTime >= duration - 0.2) finish();
     }, 300);
-    startPlayback();
-    const retry = window.setInterval(() => {
-      if (done.current || started.current || !video.paused) return;
-      startPlayback();
-    }, 1000);
-
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      done.current = false;
-      started.current = false;
-      video.classList.remove('nexus-splash-live');
-      setOpen(true);
-      setShown(false);
-      video.src = SRC;
-      try { video.currentTime = 0; } catch { /* The file may still be loading. */ }
-      startPlayback();
-    };
-    window.addEventListener('pageshow', onPageShow);
+    // Offer the start button even if the browser never settles the autoplay attempt.
+    const offer = window.setTimeout(() => {
+      if (!started.current && !done.current) setPhase((p) => (p === 'starting' ? 'waiting' : p));
+    }, 2500);
 
     return () => {
-      video.removeEventListener('ended', closeAfterPlay);
-      video.removeEventListener('playing', markStarted);
       window.clearInterval(watch);
-      window.clearInterval(retry);
-      window.removeEventListener('pageshow', onPageShow);
+      window.clearTimeout(offer);
     };
-  }, []);
+  }, [finish, markStarted, playWithSound]);
 
   if (!open) return null;
 
@@ -135,11 +128,12 @@ export function StartupSplash({ onComplete }: Props) {
       data-splash="4"
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        width: '100vw',
-        height: '100vh',
-        zIndex: 9999,
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        zIndex: 2147483000,
+        isolation: 'isolate',
+        pointerEvents: 'auto',
         margin: 0,
         padding: 0,
         overflow: 'hidden',
@@ -182,15 +176,11 @@ export function StartupSplash({ onComplete }: Props) {
       <video
         ref={videoRef}
         src={SRC}
-        autoPlay
         controls={false}
         playsInline
         preload="auto"
-        onPlaying={() => {
-          videoRef.current?.classList.add('nexus-splash-live');
-          setShown(true);
-        }}
-        onEnded={finish}
+        onPlaying={markStarted}
+        onEnded={() => { if (started.current) finish(); }}
         onError={onVideoError}
         style={{
           position: 'absolute',
@@ -202,15 +192,34 @@ export function StartupSplash({ onComplete }: Props) {
           objectFit: 'cover',
           objectPosition: 'center',
           backgroundColor: EDGE,
-          opacity: shown ? undefined : 0,
+          opacity: phase === 'playing' ? undefined : 0,
           pointerEvents: 'none',
         }}
       />
+      {phase === 'waiting' && (
+        <button
+          type="button"
+          autoFocus
+          onClick={() => playWithSound(true)}
+          className="flex flex-col items-center justify-center gap-4 text-white outline-none"
+          style={{ position: 'absolute', inset: 0, zIndex: 5, width: '100%', height: '100%', cursor: 'pointer', pointerEvents: 'auto', touchAction: 'manipulation' }}
+        >
+          <span className="font-display text-3xl font-bold tracking-tight">NexusAI</span>
+          <span className="rounded-full bg-violet-600 px-6 py-3 text-sm font-semibold shadow-lg shadow-violet-900/50">Tap to enter with sound</span>
+          {problem && <span role="alert" className="px-6 text-sm text-rose-300">{problem}</span>}
+        </button>
+      )}
+      {phase === 'failed' && (
+        <div className="flex flex-col items-center justify-center gap-4 text-white" style={{ position: 'absolute', inset: 0, zIndex: 5 }}>
+          <p role="alert" className="text-sm text-white/80">{problem}</p>
+          <button type="button" onClick={finish} className="rounded-full bg-violet-600 px-6 py-3 text-sm font-semibold">Continue</button>
+        </div>
+      )}
       <button
         type="button"
-        onClick={finish}
+        onClick={(e) => { e.stopPropagation(); finish(); }}
         className="rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm"
-        style={{ position: 'absolute', bottom: 40, right: 20, zIndex: 10 }}
+        style={{ position: 'absolute', bottom: 40, right: 20, zIndex: 10, pointerEvents: 'auto', touchAction: 'manipulation' }}
       >
         Skip
       </button>

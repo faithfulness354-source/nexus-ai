@@ -2,7 +2,7 @@ import 'server-only';
 import crypto from 'crypto';
 import { prisma } from '@/lib/db';
 import { AuthFlowError } from '@/lib/auth-errors';
-import { PRODUCTION_ORIGIN, normalizeEmail, parseOrigin, publicOrigin } from '@/lib/recovery-shared';
+import { AUTH_CALLBACK_URL, assertPublicRedirect, isLocalHostname, normalizeEmail, parseOrigin } from '@/lib/recovery-shared';
 
 export { normalizeEmail };
 
@@ -72,33 +72,24 @@ export async function consumeResetCode(rawEmail: string, code: string): Promise<
 }
 
 /**
- * Origin used in emailed links: the request Origin, then NEXT_PUBLIC_SITE_URL, then the
- * production domain. Production never returns a localhost origin. The Origin header is
- * honored only for this deployment's own hosts, so a forged header can't redirect a link.
+ * Redirect for every recovery email. Always the production /auth/callback.
+ * A local value in configuration or in the request is rejected and logged.
  */
-export function appOrigin(request: Request, requested?: unknown): string {
-  const h = request.headers;
-  const header = h.get('origin');
-  const asked = typeof requested === 'string' ? requested : '';
-  const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').split(',')[0].trim();
-
-  if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
-    const proto = (h.get('x-forwarded-proto') ?? '').split(',')[0].trim() || (/^(localhost|127\.)/.test(host) ? 'http' : 'https');
-    const local = parseOrigin(header) ?? (host ? parseOrigin(`${proto}://${host}`) : null) ?? parseOrigin(request.url);
-    return local?.origin ?? PRODUCTION_ORIGIN;
+export function recoveryRedirect(request?: Request, requested?: unknown): string {
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+    const candidates: [string, unknown][] = [
+      ['origin header', request?.headers.get('origin')],
+      ['requested redirect', requested],
+      ['NEXT_PUBLIC_SITE_URL', process.env.NEXT_PUBLIC_SITE_URL],
+      ['AUTH_URL', process.env.AUTH_URL],
+      ['NEXTAUTH_URL', process.env.NEXTAUTH_URL],
+    ];
+    for (const [source, value] of candidates) {
+      const url = typeof value === 'string' ? parseOrigin(value) : null;
+      if (url && isLocalHostname(url.hostname)) console.warn(`[recovery] rejected local ${source} ${url.origin}; using ${AUTH_CALLBACK_URL}`);
+    }
   }
-
-  const configured = [process.env.NEXT_PUBLIC_SITE_URL, process.env.AUTH_URL, process.env.NEXTAUTH_URL]
-    .map(publicOrigin).filter((o): o is string => !!o);
-  const vercel = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL]
-    .map(publicOrigin).filter((o): o is string => !!o);
-  const trusted = new Set([...configured, ...vercel, PRODUCTION_ORIGIN]);
-
-  for (const candidate of [header, asked, host ? `https://${host}` : '']) {
-    const origin = publicOrigin(candidate);
-    if (origin && trusted.has(origin)) return origin;
-  }
-  return configured[0] ?? PRODUCTION_ORIGIN;
+  return assertPublicRedirect(AUTH_CALLBACK_URL);
 }
 
 export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);

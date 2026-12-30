@@ -4,13 +4,13 @@ import { prisma } from '@/lib/db';
 import { isWhitelistedEmail } from '@/lib/admin';
 import { AuthFlowError } from '@/lib/auth-errors';
 import {
-  appOrigin,
   createAuthToken,
   devEmailPreview,
   discardAuthTokens,
   emailNotConfigured,
   emailProvider,
   normalizeEmail,
+  recoveryRedirect,
   sendAuthEmail,
   type TokenPurpose,
 } from '@/lib/auth-tokens';
@@ -51,21 +51,22 @@ export async function sendRecoveryLink(opts: {
   email: string;
   userId: string | null;
   request: Request;
-  origin?: unknown;
+  emailRedirectTo?: unknown;
   next?: string;
   mail: Mail;
 }): Promise<void> {
   const { channel, purpose, request } = opts;
   const email = normalizeEmail(opts.email);
   const next = opts.next ?? '/';
-  const origin = appOrigin(request, opts.origin);
+  const emailRedirectTo = recoveryRedirect(request, opts.emailRedirectTo);
   if (channel === 'supabase') {
-    await sendSupabaseRecovery({ purpose, email, localUserId: opts.userId, origin, next });
+    await sendSupabaseRecovery({ purpose, email, localUserId: opts.userId, emailRedirectTo });
     return;
   }
   const token = await createAuthToken(purpose, email);
-  const url = new URL(purpose === 'reset' ? '/reset-password' : '/magic-link', origin);
-  url.searchParams.set('token', token);
+  const url = new URL(emailRedirectTo);
+  url.searchParams.set('nexus_token', token);
+  url.searchParams.set('type', purpose);
   if (next !== '/') url.searchParams.set('callbackUrl', next);
   try {
     await sendAuthEmail({ ...opts.mail, to: email, url: url.toString() });

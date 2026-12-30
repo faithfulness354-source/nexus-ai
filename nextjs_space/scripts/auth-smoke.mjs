@@ -2,8 +2,12 @@
 // Pre-provided auth smoke test: providers -> CSRF -> signup -> credentials login -> session.
 // Usage: node scripts/auth-smoke.mjs [email] [password]   (defaults create a throwaway account)
 // Exits 0 with "AUTH SMOKE: PASS" or 1 with the first failing step.
-const BASE = process.env.AUTH_SMOKE_BASE || `http://localhost:${process.env.PORT || 3000}`;
-const email = process.argv[2] || `smoke_${Date.now()}@example.com`;
+const BASE = (process.env.AUTH_SMOKE_BASE || '').trim().replace(/\/$/, '');
+if (!BASE) {
+  console.error('AUTH SMOKE: FAIL - set AUTH_SMOKE_BASE to the server to test. This script creates a real account there.');
+  process.exit(1);
+}
+const email = (process.argv[2] || '').trim().toLowerCase() || `smoke_${Date.now()}@example.com`;
 const password = process.argv[3] || `Smoke!${Date.now()}`;
 const jar = {};
 const cookies = () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
@@ -29,7 +33,7 @@ await step('csrf token', async () => {
 await step('signup', async () => {
   const r = await fetch(BASE + '/api/signup', {
     method: 'POST', headers: { 'content-type': 'application/json', cookie: cookies() },
-    body: JSON.stringify({ email, password, name: 'Smoke Test' }),
+    body: JSON.stringify({ email, password, name: 'Smoke Test', termsAccepted: true }),
   });
   if (!r.ok && r.status !== 409) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
 });

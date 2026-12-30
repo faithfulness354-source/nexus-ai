@@ -23,7 +23,9 @@ export function authErrorResponse(scope: string, action: string, err: unknown): 
 
   let status = 500;
   let outCode = 'AUTH_INTERNAL_ERROR';
-  let error = `${action} because of an unexpected server error${code ? ` (${code})` : e?.name ? ` (${e.name})` : ''}. Details are in the server logs.`;
+  // Prisma messages can include query details, so only their code is shown.
+  const raw = err instanceof Error && !e?.name?.startsWith('Prisma') ? err.message.replace(/\w+:\/\/\S+/g, '[url]').slice(0, 200) : '';
+  let error = `${action} because of an unexpected server error${code ? ` (${code})` : e?.name ? ` (${e.name})` : ''}${raw ? `: ${raw}` : '. Details are in the server logs.'}`;
 
   if (DB_UNREACHABLE.has(code) || e?.name === 'PrismaClientInitializationError') {
     status = 503;

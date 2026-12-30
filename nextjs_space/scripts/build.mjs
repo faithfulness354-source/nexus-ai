@@ -16,6 +16,16 @@ if (production) {
   }
 }
 
+// Recovery links always use the production callback; flag stale local URLs in the build log.
+if (production) {
+  for (const name of ['NEXT_PUBLIC_SITE_URL', 'AUTH_URL', 'NEXTAUTH_URL']) {
+    const value = process.env[name]?.trim() || '';
+    if (/(^|\/\/|@)(localhost|127\.0\.0\.1)(:|\/|$)/i.test(value)) {
+      console.error(`[auth] ${name} points at ${value} in a production build. Recovery ignores it; set it to https://nexus-ai-navy-xi.vercel.app.`);
+    }
+  }
+}
+
 function run(command) {
   const result = spawnSync(command, { stdio: 'inherit', shell: true, env: process.env });
   if (result.status !== 0) process.exit(result.status ?? 1);

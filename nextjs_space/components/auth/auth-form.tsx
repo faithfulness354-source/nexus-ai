@@ -39,7 +39,8 @@ export function AuthForm({ mode, callbackUrl }: { mode: 'login' | 'signup'; call
         if (!res.ok) throw new Error(data?.error ?? 'Could not create account');
       }
       const result = await signIn('credentials', { email: normalizeEmail(email), password, redirect: false });
-      if (!result || result.error) throw new Error('Invalid email or password');
+      if (!result) throw new Error('The sign-in service did not respond. Try again shortly.');
+      if (result.error) throw new Error(result.error === 'CredentialsSignin' ? 'Invalid email or password' : `Sign-in failed: ${result.error}`);
       if (mode === 'signup') toast.success('Welcome to NexusAI! You start on the Free plan.');
       // Full navigation so the session is picked up everywhere.
       window.location.href = target;

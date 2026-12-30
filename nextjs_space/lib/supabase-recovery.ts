@@ -4,19 +4,20 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { prisma } from '@/lib/db';
 import { AuthFlowError } from '@/lib/auth-errors';
 import { createAuthToken, type TokenPurpose } from '@/lib/auth-tokens';
-import { normalizeEmail, type RecoveryProof } from '@/lib/recovery-shared';
+import { AUTH_CALLBACK_URL, assertPublicRedirect, normalizeEmail, type RecoveryProof } from '@/lib/recovery-shared';
 import { supabaseAnonKey, usableSupabaseUrl } from '@/lib/supabase/env';
 import { MINTED_SESSION_PREFIX, cloudUserId, supabaseSessionClaims } from '@/lib/supabase/identity';
 
 /**
  * Default recovery delivery through Supabase Auth's built-in mailer.
- * The emailed link is proof of inbox access. It can be opened directly or pasted back
- * into the form, so recovery still completes when Supabase's redirect settings differ.
+ * The emailed link is proof of inbox access. It returns to /auth/callback, and it can
+ * also be pasted back into the form if the hosted Supabase redirect settings differ.
  */
 
 const TTL_MS = 60 * 60_000;
 const PREFIX = 'sbrec:';
 const EMAIL_METHODS = new Set(['otp', 'recovery', 'magiclink', 'email/signup']);
+const clientOpts = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: 'implicit' as const } };
 
 const serviceKey = () => (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
 const apiKey = () => supabaseAnonKey() || serviceKey();
@@ -26,10 +27,7 @@ export function supabaseRecoveryConfigured(): boolean {
 }
 
 function adminClient(): SupabaseClient | null {
-  if (!serviceKey()) return null;
-  return createClient(usableSupabaseUrl(), serviceKey(), {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  return serviceKey() ? createClient(usableSupabaseUrl(), serviceKey(), clientOpts) : null;
 }
 
 const hash = (raw: string) => crypto.createHash('sha256').update(raw).digest('hex');
@@ -83,25 +81,25 @@ async function prepareRecipient(email: string, localUserId: string | null): Prom
   }
 }
 
-/** Emails a Supabase recovery link. */
+/** Emails a Supabase recovery link that returns to the production /auth/callback. */
 export async function sendSupabaseRecovery(opts: {
   purpose: TokenPurpose;
   email: string;
   localUserId: string | null;
-  origin: string;
-  next?: string;
+  emailRedirectTo?: string;
 }): Promise<void> {
-  const { purpose, origin } = opts;
+  const { purpose } = opts;
   const email = normalizeEmail(opts.email);
-  const target = new URL(purpose === 'reset' ? '/reset-password' : '/magic-link', origin);
-  if (opts.next && opts.next !== '/') target.searchParams.set('callbackUrl', opts.next);
-  const redirectTo = target.toString();
+  const emailRedirectTo = assertPublicRedirect(opts.emailRedirectTo ?? AUTH_CALLBACK_URL);
 
   await prepareRecipient(email, opts.localUserId);
-  const sent = await call(`/recover?redirect_to=${encodeURIComponent(redirectTo)}`, { body: { email } });
-  if (!sent.ok) throw supabaseFailure(sent.status, sent.body?.error_code, supabaseMessage(sent.body, sent.status));
+  const client = createClient(usableSupabaseUrl(), apiKey(), clientOpts);
+  // resetPasswordForEmail names this option redirectTo; both map to Supabase's redirect_to.
+  // Magic links use the same call so /auth/callback always receives a recovery proof.
+  const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: emailRedirectTo });
+  if (error) throw supabaseFailure(error.status, error.code, error.message && error.message !== '{}' ? error.message : error.name);
 
-  // Supabase keeps one recovery token per address, so only the latest request counts.
+  // Only the latest request for an address counts.
   await prisma.verificationToken.deleteMany({
     where: { OR: [{ identifier: { in: [markerFor('reset', email), markerFor('magic', email)] } }, { identifier: { startsWith: PREFIX }, expires: { lt: new Date() } }] },
   });
@@ -112,35 +110,40 @@ export async function sendSupabaseRecovery(opts: {
 
 const invalidLink = (message = 'This link is invalid or has expired. Request a new one.') => new AuthFlowError(message, 'LINK_INVALID', 400);
 
+function rejectProof(res: { status: number; body: SupabaseBody | null }): AuthFlowError {
+  const message = supabaseMessage(res.body, res.status);
+  if (res.status >= 500 || res.status === 429) return supabaseFailure(res.status, res.body?.error_code, message);
+  return invalidLink(`Supabase: ${message}`);
+}
+
 /** Exchanges proof from a Supabase recovery email for a single-use Nexus token. */
 export async function exchangeSupabaseRecovery(
-  proof: RecoveryProof & { email?: string },
+  proof: RecoveryProof & { email?: string; codeVerifier?: string },
 ): Promise<{ purpose: TokenPurpose; token: string }> {
-  if (!supabaseRecoveryConfigured()) throw invalidLink();
+  if (!supabaseRecoveryConfigured()) throw new AuthFlowError('Supabase is not configured on this server.', 'EMAIL_NOT_CONFIGURED', 503);
   const claimed = normalizeEmail(proof.email);
   let accessToken = String(proof.accessToken ?? '');
   let email = '';
 
-  if (proof.tokenHash || proof.otp) {
-    const body = proof.tokenHash
-      ? { type: 'recovery', token_hash: String(proof.tokenHash) }
-      : { type: 'recovery', email: claimed, token: String(proof.otp) };
-    if (!proof.tokenHash && !claimed) throw invalidLink('Paste the full link from your email.');
-    const verified = await call('/verify', { body });
-    if (!verified.ok) {
-      const message = supabaseMessage(verified.body, verified.status);
-      if (verified.status >= 500 || verified.status === 429) throw supabaseFailure(verified.status, verified.body?.error_code, message);
-      throw invalidLink(`Supabase: ${message}`);
+  if (proof.code || proof.tokenHash || proof.otp) {
+    let verified;
+    if (proof.code) {
+      if (!proof.codeVerifier) {
+        throw invalidLink('This sign-in code can only be used in the browser that requested it. Open the link there or request a new one.');
+      }
+      verified = await call('/token?grant_type=pkce', { body: { auth_code: String(proof.code), code_verifier: String(proof.codeVerifier) } });
+    } else if (proof.tokenHash) {
+      verified = await call('/verify', { body: { type: proof.type === 'magiclink' ? 'magiclink' : 'recovery', token_hash: String(proof.tokenHash) } });
+    } else {
+      if (!claimed) throw invalidLink('Paste the full link from your email.');
+      verified = await call('/verify', { body: { type: 'recovery', email: claimed, token: String(proof.otp) } });
     }
+    if (!verified.ok) throw rejectProof(verified);
     accessToken = verified.body?.access_token ?? '';
     email = normalizeEmail(verified.body?.user?.email);
   } else if (accessToken) {
     const user = await call('/user', { bearer: accessToken });
-    if (!user.ok) {
-      const message = supabaseMessage(user.body, user.status);
-      if (user.status >= 500 || user.status === 429) throw supabaseFailure(user.status, user.body?.error_code, message);
-      throw invalidLink(`Supabase: ${message}`);
-    }
+    if (!user.ok) throw rejectProof(user);
     email = normalizeEmail(user.body?.email);
   } else {
     throw invalidLink('Paste the full link from your email.');
@@ -152,12 +155,13 @@ export async function exchangeSupabaseRecovery(
     : null;
   if (minted) throw invalidLink();
   if (accessToken) await adminClient()?.auth.admin.signOut(accessToken, 'local').catch(() => undefined);
-  if (!email || (claimed && claimed !== email)) throw invalidLink();
+  if (!email) throw invalidLink('Supabase did not return an email for this link.');
+  if (claimed && claimed !== email) throw invalidLink('This link belongs to a different email address.');
 
   const marker = await prisma.verificationToken.findFirst({
     where: { identifier: { in: [markerFor('reset', email), markerFor('magic', email)] }, expires: { gt: new Date() } },
   });
-  if (!marker) throw invalidLink();
+  if (!marker) throw invalidLink('This recovery request has expired or was already used. Request a new link.');
 
   // Only a session opened from an email after this request counts.
   const issuedAt = marker.expires.getTime() - TTL_MS - 60_000;

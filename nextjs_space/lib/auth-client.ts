@@ -1,8 +1,12 @@
 /** Reads a recovery API response and throws the server's own error message on failure. */
 export async function readAuthResponse<T = Record<string, any>>(res: Response, fallback: string): Promise<T> {
-  const data = await res.json().catch(() => null);
+  const text = await res.text().catch(() => '');
+  let data: any = null;
+  try { data = JSON.parse(text); } catch { /* plain-text or HTML error page */ }
   if (!res.ok) {
-    const message = typeof data?.error === 'string' && data.error ? data.error : `${fallback} (HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}).`;
+    const detail = [data?.error, data?.message, data?.error_description, data?.msg].find((v) => typeof v === 'string' && v);
+    const plain = !data && text && !text.trimStart().startsWith('<') ? text.trim().slice(0, 200) : '';
+    const message = detail || `${fallback} (HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''})${plain ? `: ${plain}` : '.'}`;
     throw new Error(message);
   }
   if (!data) throw new Error(`${fallback}: the server sent an unreadable response.`);

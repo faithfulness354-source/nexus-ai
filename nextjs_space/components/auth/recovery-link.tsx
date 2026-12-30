@@ -11,18 +11,32 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { safeCallback } from '@/lib/entry-gate';
 import { authErrorMessage, postAuth } from '@/lib/auth-client';
-import { normalizeEmail, parseRecoveryInput } from '@/lib/recovery-shared';
+import { hasRecoveryProof, normalizeEmail, parseRecoveryInput, strayRecoveryTarget, type RecoveryProof } from '@/lib/recovery-shared';
 
 type Exchanged = { purpose: 'reset' | 'magic'; token: string };
 
 const exchange = (body: Record<string, string>) =>
   postAuth<Exchanged>('/api/account/reset-password/callback', body, 'Could not verify this link');
 
+/** PKCE verifier kept by supabase-js in localStorage, when this browser started that flow. */
+function storedVerifier(): string {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) ?? '';
+      if (/^sb-.+-auth-token-code-verifier$/.test(key)) {
+        const raw = localStorage.getItem(key) ?? '';
+        return (raw.startsWith('"') ? String(JSON.parse(raw)) : raw).split('/')[0];
+      }
+    }
+  } catch { /* storage unavailable */ }
+  return '';
+}
+
 async function finish({ purpose, token }: Exchanged, callbackUrl?: string, password?: string) {
   const target = safeCallback(callbackUrl);
   if (purpose === 'magic') {
     const result = await signIn('magic-link', { token, redirect: false });
-    if (!result || result.error) throw new Error(`Sign-in failed${result?.error ? ` (${result.error})` : ''}. Request a new link.`);
+    if (!result || result.error) throw new Error(`Sign-in failed${result?.error ? ` (${result.code || result.error})` : ': no response from the server'}. Request a new link.`);
     window.location.href = target;
     return;
   }
@@ -35,6 +49,7 @@ async function finish({ purpose, token }: Exchanged, callbackUrl?: string, passw
   const data = await postAuth('/api/account/reset-password', { token, password }, 'Could not reset password');
   const result = await signIn('credentials', { email: normalizeEmail(data.email), password, redirect: false }).catch(() => null);
   if (result && !result.error) toast.success('Password updated. You are signed in.');
+  else toast.error(`Password updated, but sign-in failed${result?.error ? ` (${result.error})` : ''}.`);
   window.location.href = result && !result.error ? target : '/login';
 }
 
@@ -49,10 +64,10 @@ export function RecoveryLinkSent({ email, callbackUrl, password, children }: { e
     setError('');
     const proof = parseRecoveryInput(link);
     if (proof.error) return setError(`Supabase: ${proof.error}`);
-    if (!proof.tokenHash && !proof.accessToken && !proof.otp) return setError('Paste the full link from your email.');
+    if (!hasRecoveryProof(proof)) return setError('Paste the full link from your email.');
     setLoading(true);
     try {
-      await finish(await exchange({ link, email: normalizeEmail(email) }), callbackUrl, password);
+      await finish(await exchange({ link, email: normalizeEmail(email), codeVerifier: proof.code ? storedVerifier() : '' }), callbackUrl, password);
     } catch (err) {
       setError(authErrorMessage(err, 'Could not verify this link'));
       setLoading(false);
@@ -83,31 +98,24 @@ export function RecoveryLinkSent({ email, callbackUrl, password, children }: { e
   );
 }
 
-function landingProof(): { accessToken?: string; tokenHash?: string; error?: string } | null {
-  const { search, hash, href } = window.location;
-  const query = new URLSearchParams(search);
-  const fragment = new URLSearchParams(hash.replace(/^#/, ''));
-  const proof = parseRecoveryInput(href);
-  if (fragment.get('access_token') && fragment.get('type') === 'recovery') return { accessToken: fragment.get('access_token')! };
-  if (query.get('token_hash') && query.get('type') === 'recovery') return { tokenHash: query.get('token_hash')! };
-  if (fragment.get('error') || fragment.get('error_description')) return { error: proof.error || 'This link is invalid or has expired.' };
-  return null;
+function landingProof(): RecoveryProof | null {
+  const proof = parseRecoveryInput(window.location.href);
+  return proof.error || hasRecoveryProof(proof) ? proof : null;
 }
 
 /** Forwards a Supabase recovery redirect that landed on another page, such as / or /login. */
 export function RecoveryRedirect() {
   const pathname = usePathname();
   useEffect(() => {
-    if (pathname === '/reset-password' || pathname === '/magic-link') return;
-    const proof = landingProof();
-    if (proof?.accessToken) window.location.replace(`/reset-password${window.location.hash}`);
+    const target = strayRecoveryTarget(pathname, window.location.search, window.location.hash);
+    if (target) window.location.replace(target);
   }, [pathname]);
   return null;
 }
 
-/** Completes a Supabase recovery redirect on /reset-password or /magic-link. */
-export function RecoveryLanding({ kind, callbackUrl, children }: { kind: 'reset' | 'magic'; callbackUrl?: string; children: React.ReactNode }) {
-  const [state, setState] = useState<'idle' | 'working'>('idle');
+/** Completes a Supabase recovery redirect carrying a code, token_hash, or hash fragment. */
+export function RecoveryLanding({ kind, callbackUrl, required, children }: { kind: 'reset' | 'magic'; callbackUrl?: string; required?: boolean; children?: React.ReactNode }) {
+  const [working, setWorking] = useState(!!required);
   const [error, setError] = useState('');
   const started = useRef(false);
 
@@ -115,18 +123,27 @@ export function RecoveryLanding({ kind, callbackUrl, children }: { kind: 'reset'
     if (started.current) return;
     started.current = true;
     const proof = landingProof();
-    if (!proof) return;
-    window.history.replaceState(null, '', window.location.pathname);
+    if (proof) window.history.replaceState(null, '', window.location.pathname);
     void (async () => {
+      if (!proof) {
+        if (required) setError('This link is missing its verification code. Open the full link from your email or request a new one.');
+        return;
+      }
       if (proof.error) return setError(`Supabase: ${proof.error}`);
-      setState('working');
+      setWorking(true);
       try {
-        await finish(await exchange({ accessToken: proof.accessToken ?? '', tokenHash: proof.tokenHash ?? '' }), callbackUrl);
+        await finish(await exchange({
+          accessToken: proof.accessToken ?? '',
+          tokenHash: proof.tokenHash ?? '',
+          code: proof.code ?? '',
+          codeVerifier: proof.code ? storedVerifier() : '',
+          type: proof.type ?? '',
+        }), callbackUrl);
       } catch (err) {
         setError(authErrorMessage(err, 'Could not verify this link'));
       }
     })();
-  }, [callbackUrl]);
+  }, [callbackUrl, required]);
 
   if (error) {
     return (
@@ -136,6 +153,6 @@ export function RecoveryLanding({ kind, callbackUrl, children }: { kind: 'reset'
       </div>
     );
   }
-  if (state === 'working') return <p className="text-center text-sm text-muted-foreground">Checking your link…</p>;
+  if (working) return <p className="text-center text-sm text-muted-foreground">Checking your link…</p>;
   return <>{children}</>;
 }
