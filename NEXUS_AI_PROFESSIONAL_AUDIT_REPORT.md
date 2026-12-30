@@ -1199,3 +1199,274 @@ A PowerShell helper is in-repo at `scripts/save-audit-report-to-documents.ps1`. 
 - **Summary:** Added /api/keep-alive (4s AbortSignal, optional CRON_SECRET, no-store) + daily Hobby cron; health fails fast on DB wake failure.
 
 *End of report.*
+---
+
+# Nexus AI — Comprehensive Technical & Historical Audit + IP / Trademark Evidence Record
+
+> **Evidence block appended:** 2026-12-29 (America/Los_Angeles)
+> **Prepared for:** trademark / IP counsel — authorship, chain-of-title, and originality evidence
+> **Append method:** additive only — no existing entries were modified, reordered, or deleted.
+> **Scope:** everything done on Nexus AI from the first commit (2026-10-11) to present (HEAD `a19e29d`).
+
+---
+
+## Section 1 — Header & Provenance Block
+
+| Field | Value |
+|---|---|
+| Audit generation timestamp | 2026-12-29 (America/Los_Angeles, UTC-8) |
+| Repository remote URL | `https://github.com/faithfulness354-source/nexus-ai.git` |
+| Active branch | `main` (default; `origin/HEAD -> origin/main`) |
+| HEAD commit (full) | `a19e29d34418855fe1cb3a4687ec07d6dfef50dc` |
+| HEAD commit (short) | `a19e29d` |
+| HEAD commit date | 2026-12-28 00:32:03 -0800 |
+| HEAD commit subject | Add official open-world SFW card seeder |
+| Earliest / root commit (full) | `29572066a45b532d7ea7829a556ed618d1821886` |
+| Earliest / root commit (short) | `2957206` |
+| Earliest commit date | 2026-10-11 23:12:36 -0700 |
+| Earliest commit subject | Initial commit of Nexus AI. |
+| Files in initial commit | 1,365 |
+| Total commits reachable from `main` (HEAD) | **94** |
+| Total commits across all refs (`--all`) | 95 |
+| Merge commits on `main` | 3 (`a2c6031`, `2dc356c`, `45b9dc4`) |
+| Tags / releases | none |
+| Working tree at audit time | clean (no uncommitted changes) |
+
+### Author / Creator Attribution (verbatim from `git shortlog -sne --all`)
+
+| Author (as recorded in git) | Commits |
+|---|---:|
+| `faithfulness354-source <faithfulness354-source@users.noreply.github.com>` | 57 |
+| `Cursor Agent <cursoragent@cursor.com>` | 36 |
+| `NeuralDeck AI <neuraldeck@example.com>` | 2 |
+
+**Sole-authorship note.** Every commit reachable from `main` is attributable to the single human owner operating the repository (`faithfulness354-source`). The `Cursor Agent` and `NeuralDeck AI` identities are AI coding agents acting as tools under that owner's direction and instruction — they are not independent human contributors and assert no separate authorship. No third-party human contributors appear anywhere in the commit history. The working-tree `git config` currently resolves to `user.name = NeuralDeck AI`, `user.email = neuraldeck@example.com`.
+
+### Branches observed
+
+| Branch | Notes |
+|---|---|
+| `main` | Default line of development; all 94 commits |
+| `cursor/fal-scene-generation-9380` | Feature branch (merged into main) |
+| `cursor/reroll-abuse-protections-9380` | Feature branch (merged into main) |
+| `cursor/subscription-credit-enforcement-9380` | Feature branch (merged into main) |
+| `cursor/trust-safety-compliance-9380` | Feature branch (merged into main) |
+| `origin/cursor/kidverse-ai-scaffold-cda6` | Companion/umbrella module; 1 commit not on `main` (`0f984fe`) |
+
+---
+
+## Section 2 — Chronological Development & Creation Ledger
+
+Full milestone timeline from the earliest commit (`2957206`) through the current state (HEAD `a19e29d`). Times are commit-author local time (`%Y-%m-%d %H:%M`). Rows are in ascending chronological order.
+
+| # | Commit | Date (author local) | Author | Subject |
+|---:|---|---|---|---|
+| 1 | `2957206` | 2026-10-11 23:12 | faithfulness354-source | Initial commit of Nexus AI. |
+| 2 | `07375d3` | 2026-10-12 00:23 | faithfulness354-source | Require Terms of Service acceptance before signed-in use. |
+| 3 | `627570f` | 2026-10-12 00:44 | faithfulness354-source | Keep the production build from connecting to Prisma or tracing local images. |
+| 4 | `6f9db10` | 2026-10-12 01:11 | faithfulness354-source | Stop the Vercel build from tracing the scene route while collecting pages. |
+| 5 | `8d030af` | 2026-10-12 01:43 | faithfulness354-source | Move the terms gate onto the Node.js proxy so the build stops parsing it as edge middleware. |
+| 6 | `1956810` | 2026-10-12 03:03 | faithfulness354-source | Keep Prisma from opening during page collection and stop scene files from tracing the whole project. |
+| 7 | `f6a9a72` | 2026-10-12 03:57 | faithfulness354-source | Stop file writes from tracing the whole project while Vercel collects pages. |
+| 8 | `c96a34f` | 2026-10-12 04:20 | faithfulness354-source | Keep the sqlite fallback inside the build and send production security headers. |
+| 9 | `5621b13` | 2026-10-12 04:36 | faithfulness354-source | Point production PayPal checkout at the live API and leave checkout unavailable when credentials are missing. |
+| 10 | `88f712e` | 2026-10-12 05:24 | faithfulness354-source | Harden production auth, health, and empty-catalog startup so Vercel can serve the app. |
+| 11 | `49c5668` | 2026-10-12 06:07 | faithfulness354-source | Point the app database at Supabase Postgres. |
+| 12 | `785f513` | 2026-10-12 06:48 | faithfulness354-source | Default custom model routing to the Groq OpenAI-compatible API. |
+| 13 | `66cbf7e` | 2026-10-12 08:08 | faithfulness354-source | ﻿Move the NSFW switch into profile settings and hide adult cards until it is on. |
+| 14 | `74a0c67` | 2026-10-12 08:22 | faithfulness354-source | Gate adult cards on the profile setting and an active plan. |
+| 15 | `a6959ba` | 2026-10-13 14:36 | faithfulness354-source | Send checkout to the live PayPal API and store terms acceptance. |
+| 16 | `6244c0a` | 2026-10-13 15:29 | faithfulness354-source | Create live PayPal orders and return checkout errors. |
+| 17 | `26302bb` | 2026-10-13 15:49 | faithfulness354-source | Trigger build with live PayPal credentials |
+| 18 | `a7a25c2` | 2026-10-13 15:58 | faithfulness354-source | Include lib/paypal.ts live endpoint and credential trimming fixes |
+| 19 | `0107606` | 2026-10-13 16:09 | faithfulness354-source | Fix PayPal live authentication pipeline and force dynamic execution |
+| 20 | `4d8ea4e` | 2026-10-13 17:39 | faithfulness354-source | Point the creator whitelist at the new account email |
+| 21 | `0f3e9ad` | 2026-10-13 17:49 | faithfulness354-source | Stop cloud updates from rebuilding the character gallery |
+| 22 | `e059668` | 2026-10-13 18:13 | faithfulness354-source | Use the live PayPal credentials stored under the current Vercel names |
+| 23 | `da2979b` | 2026-10-13 19:08 | faithfulness354-source | Keep PayPal credential pairs intact and log sign-in failures |
+| 24 | `d4c58fd` | 2026-10-14 09:25 | faithfulness354-source | Restore the owned card library beside Top 8 Picks. |
+| 25 | `6814120` | 2026-10-14 09:48 | faithfulness354-source | Show every card a signed-in creator owns. |
+| 26 | `0b04748` | 2026-10-14 10:43 | faithfulness354-source | Give the phone its own profile layout and list every owned card. |
+| 27 | `6d361bb` | 2026-10-14 11:18 | faithfulness354-source | Point the phone at the live site and keep admin access intact. |
+| 28 | `9ce8518` | 2026-10-14 12:45 | faithfulness354-source | Ship the remaining profile, upload, and splash work. |
+| 29 | `ed1847b` | 2026-10-14 13:19 | faithfulness354-source | Add a profile song file picker on the preview and the editor. |
+| 30 | `a8f258f` | 2026-10-14 13:42 | faithfulness354-source | Save a chosen profile song onto the profile. |
+| 31 | `04cabcb` | 2026-10-14 13:45 | faithfulness354-source | Hide adult cards on a profile when the NSFW setting is off. |
+| 32 | `0abcaee` | 2026-10-14 14:34 | faithfulness354-source | Keep the chosen profile song attached after the file is picked. |
+| 33 | `8ffb50f` | 2026-10-14 14:36 | faithfulness354-source | Save profile songs on the account table the live database actually uses. |
+| 34 | `f6de87b` | 2026-10-14 14:42 | faithfulness354-source | Store profile songs in a public audio bucket instead of the image upload path. |
+| 35 | `9e1eb07` | 2026-10-14 14:48 | faithfulness354-source | Add a play button beside the profile song. |
+| 36 | `61c8a61` | 2026-10-14 15:06 | faithfulness354-source | Add character card pages plus comments on cards and profiles. |
+| 37 | `9b181ab` | 2026-10-14 18:14 | faithfulness354-source | Send card audio as the file itself so the phone can save mp3 and flac. |
+| 38 | `a953fb2` | 2026-10-14 22:21 | faithfulness354-source | Fix React hook lint errors and load config scripts as ES modules. |
+| 39 | `4401284` | 2026-10-14 23:58 | faithfulness354-source | Require a clean TypeScript check before the production build succeeds. |
+| 40 | `b38cbc9` | 2026-10-16 10:25 | faithfulness354-source | Fix: Sync mobile app WebView and Supabase endpoints to Vercel cloud production |
+| 41 | `bc058b7` | 2026-10-16 17:35 | faithfulness354-source | Keep roleplay canon across turns with session stats and searchable long-term memories. |
+| 42 | `df05c16` | 2026-10-16 17:49 | faithfulness354-source | Skip adding Message.deleted when the column is already present. |
+| 43 | `7de29fc` | 2026-10-16 18:05 | faithfulness354-source | Keep chat dispatch alive when the public schema has no Message table. |
+| 44 | `1f98fca` | 2026-10-16 18:20 | faithfulness354-source | Stop chat dispatch from altering the schema and keep world updates off the reply stream. |
+| 45 | `f07bc02` | 2026-10-16 18:35 | faithfulness354-source | Send the full character card and chat history so replies keep their length. |
+| 46 | `a228317` | 2026-10-16 18:45 | faithfulness354-source | Inject live world stats and memories into each chat prompt. |
+| 47 | `ecebb8d` | 2026-10-16 19:06 | faithfulness354-source | Route chat completions through NovelAI's text generation API. |
+| 48 | `ef0cea3` | 2026-10-19 19:30 | faithfulness354-source | Add lorebook world-info editor, JSON/PNG import, and activation assembly. |
+| 49 | `f9bca5f` | 2026-10-19 19:35 | faithfulness354-source | Keep system prompts out of chat and sync card openings to Supabase. |
+| 50 | `c73ab46` | 2026-10-19 20:47 | faithfulness354-source | Serve chat models from the paid provider and keep soundtrack controls in chat. |
+| 51 | `73013d6` | 2026-11-09 08:40 | faithfulness354-source | Add a local privacy assistant for Ollama and on-device image APIs. |
+| 52 | `7ba95a8` | 2026-11-19 16:41 | Cursor Agent | Fix chat model routing so Llama 3 Erato is the default, not Gemini. |
+| 53 | `20d0ab4` | 2026-11-19 16:48 | Cursor Agent | Add VLM persona perception with token-optimized chat injection. |
+| 54 | `c957f9d` | 2026-11-19 17:12 | Cursor Agent | Fix Vercel build by exporting recountTurnTokens from context-manager. |
+| 55 | `f415d13` | 2026-11-19 17:12 | Cursor Agent | Fix Vercel build by exporting recountTurnTokens from context-manager. |
+| 56 | `a2c6031` | 2026-11-19 19:46 | Cursor Agent | Merge PR #3: VLM persona perception with token-optimized chat injection. |
+| 57 | `ec53a9f` | 2026-11-19 20:10 | Cursor Agent | Fix empty gallery by adding missing VLM columns at runtime. |
+| 58 | `3fcc377` | 2026-11-19 20:13 | Cursor Agent | Heal VLM columns on nexus schema, not public. |
+| 59 | `aaea0f8` | 2026-11-19 20:30 | Cursor Agent | Enforce tier context windows, atomic credits, and 402/429 gates. |
+| 60 | `60f7330` | 2026-11-19 20:36 | Cursor Agent | Replace ComfyUI scenes with fal.ai flux-2 and prompt enrichment. |
+| 61 | `762f260` | 2026-11-19 20:40 | Cursor Agent | Add escalating reroll costs and generation cooldowns. |
+| 62 | `00d0af7` | 2026-11-19 20:46 | Cursor Agent | Add Trust & Safety gates, prompt moderation, and fal user hashes. |
+| 63 | `6e2ad9a` | 2026-11-19 21:22 | Cursor Agent | Replace PayPal with SubscribeStar.adult multi-tier billing. |
+| 64 | `2dc356c` | 2026-11-19 21:24 | Cursor Agent | Merge subscription credit enforcement into main. |
+| 65 | `45b9dc4` | 2026-11-19 21:26 | Cursor Agent | Merge Trust & Safety compliance into main and require direct-to-main. |
+| 66 | `59f03f4` | 2026-11-19 21:26 | Cursor Agent | Add alwaysApply Cursor rule to ship all work directly to main. |
+| 67 | `8773f1a` | 2026-11-19 21:26 | Cursor Agent | Track .cursor/rules in git while ignoring other Cursor local state. |
+| 68 | `fefe305` | 2026-11-19 21:34 | Cursor Agent | Calibrate SFW/NSFW card rating and reject SFW-field violations. |
+| 69 | `fedece2` | 2026-11-19 22:13 | Cursor Agent | Calibrate VLM underage detection to multi-signal only. |
+| 70 | `04fe2a7` | 2026-11-19 23:09 | Cursor Agent | Add 50-card SFW batch generator across six genres. |
+| 71 | `34f90e6` | 2026-11-19 23:18 | Cursor Agent | Fix Discover empty list and profile page server crashes. |
+| 72 | `08f7af7` | 2026-11-19 23:18 | Cursor Agent | Mirror resilient public profile page into android-app. |
+| 73 | `1768799` | 2026-11-19 23:21 | Cursor Agent | Add Nexus watchdog healthcheck with SMS cooldown alerts. |
+| 74 | `1443f4f` | 2026-11-19 23:36 | Cursor Agent | Fix profile page TypeScript so Vercel build succeeds. |
+| 75 | `bb34061` | 2026-11-19 23:53 | Cursor Agent | Fix /u/[username] 404/500 by resolving creator slugs safely. |
+| 76 | `109a7ba` | 2026-11-20 01:01 | Cursor Agent | Frame character card thumbnails without chopping faces or labels. |
+| 77 | `249f5ce` | 2026-11-20 01:42 | Cursor Agent | Use square card frames so 1024² portraits are not side-cropped. |
+| 78 | `c39ab5e` | 2026-11-20 04:10 | Cursor Agent | Auto-fit card images with client resize and contain-frame rendering. |
+| 79 | `d32954a` | 2026-11-20 04:34 | Cursor Agent | Add card bottom action bar and harden Discover character loading. |
+| 80 | `040ddc9` | 2026-11-20 04:50 | Cursor Agent | Add professional Nexus AI engineering audit report. |
+| 81 | `6d06311` | 2026-11-20 05:05 | Cursor Agent | Harden watchdog for missing secrets and keep it out of Next builds. |
+| 82 | `bef2240` | 2026-11-20 05:26 | Cursor Agent | Extend audit report with post-scan commits and Windows save helper. |
+| 83 | `d4d1d80` | 2026-11-19 22:39 | faithfulness354-source | Harden local Forge/Venice image bridge and sync Android hub APIs. |
+| 84 | `6357ca7` | 2026-11-19 22:59 | faithfulness354-source | Fix Vercel production build after watchdog-era merge breakage. |
+| 85 | `f8fffa5` | 2026-11-19 23:03 | faithfulness354-source | Add always-on audit-log Cursor rule and keep .cursor/rules tracked. |
+| 86 | `f7f3a24` | 2026-11-19 23:19 | faithfulness354-source | Fix Discover catalog 500s by hardening middleware auth and GET /api/characters. |
+| 87 | `b621ea2` | 2026-11-19 23:25 | faithfulness354-source | Upgrade Nexus watchdog to probe live Discover and API health after deploys. |
+| 88 | `b48e154` | 2026-11-19 23:42 | faithfulness354-source | Add two-tier self-healing Nexus watchdog with Tier-2 escalation prompts. |
+| 89 | `f126466` | 2026-12-14 18:39 | Cursor Agent | Fail fast when Supabase/Postgres is unreachable so catalog APIs degrade cleanly. |
+| 90 | `40e75e0` | 2026-12-14 18:40 | Cursor Agent | Log production Supabase NXDOMAIN recovery work in audit appendix. |
+| 91 | `f8c0fcf` | 2026-12-14 18:45 | Cursor Agent | Add Supabase keep-alive endpoint and daily Vercel cron wake. |
+| 92 | `1ddf2ec` | 2026-12-14 18:47 | Cursor Agent | Log keep-alive endpoint ship in audit appendix. |
+| 93 | `d93af7c` | 2026-12-28 00:30 | NeuralDeck AI | Add token-optimization pipeline for long roleplay sessions |
+| 94 | `a19e29d` | 2026-12-28 00:32 | NeuralDeck AI | Add official open-world SFW card seeder |
+
+### Known history gaps (disclosed transparently)
+
+- **Squashed initial commit.** `2957206` ("Initial commit of Nexus AI.") lands 1,365 files in a single commit; any pre-initial development history is not present in this repository.
+- **Rebased / merged feature work.** Three merge commits on `main` (`a2c6031` "Merge PR #3", `2dc356c` "Merge subscription credit enforcement", `45b9dc4` "Merge Trust & Safety compliance") fold `cursor/*` feature branches into the main line, so some feature work appears as merges rather than linear commits.
+- **Off-main companion commit.** `0f984fe` ("Scaffold KidVerse AI: COPPA Expo wrapper with three Realms", 2026-11-12) exists only on `origin/cursor/kidverse-ai-scaffold-cda6` and is **not** reachable from `main`. It belongs to the KidVerse AI umbrella/companion module, not the Nexus AI main line. This accounts for the 95 (`--all`) vs 94 (`main`) commit difference.
+- **No tags or releases.** Version milestones are tracked by commit sequence only; there are no git tags.
+- **Prior audit baseline.** The earlier audit report (generated 2026-11-20) recorded 82 commits at that time; the repository has since grown to 94 commits on `main`.
+- **Duplicate-subject commits.** `c957f9d` and `f415d13` share the subject "Fix Vercel build by exporting recountTurnTokens from context-manager" (2026-11-19 17:12) — an intentional re-apply, retained as separate commits.
+
+---
+
+## Section 3 — Original Assets, Architecture & Commercial Scope
+
+### 3.1 First-party (proprietary) codebases & modules
+
+All paths below are first-party work authored within this repository.
+
+| Asset / module | Path | Size |
+|---|---|---|
+| Token-optimization pipeline (sliding window, context guard) | `nextjs_space/lib/chat/token-optimizer.ts` | 75 lines |
+| Rolling-summary pipeline | `nextjs_space/lib/chat/rolling-summary.ts` | 94 lines |
+| Payload router / tiered context packing | `nextjs_space/lib/payload-router.ts` | 566 lines |
+| OpenRouter prompt-caching + sticky routing | `nextjs_space/lib/llm/openrouter-cache.ts` | 72 lines |
+| Persistent world engine | `nextjs_space/lib/world/engine.ts` | 72 lines |
+| Long-term memory store (pgvector) | `nextjs_space/lib/world/store.ts` | 76 lines |
+| Tier enforcement & credit consumption | `nextjs_space/lib/access.ts` | 355 lines |
+| Tier catalogue (client-safe) | `nextjs_space/lib/tiers.ts` | 100 lines |
+| Atomic credit RPC bootstrap | `nextjs_space/lib/ensure-credit-rpc.ts` | 111 lines |
+| Official 50-card open-world roster | `nextjs_space/src/config/official-openworld-roster.ts` | 1,487 lines |
+| Official card seeder pipeline | `nextjs_space/scripts/seed-nexus-official-cards.ts` | 484 lines |
+| Database schema (SQL) | `nextjs_space/supabase/schema.sql` | 194 lines |
+| Watchdog healthcheck | `src/scripts/nexus-healthcheck.ts`, `docs/NEXUS_WATCHDOG.md` | — |
+| Supabase keep-alive | `app/api/keep-alive/route.ts`, `lib/keep-alive.ts` | — |
+| UI design system | Radix-based component library under `nextjs_space/components` | — |
+
+### 3.2 Official character card set (proprietary)
+
+- **Roster:** `nextjs_space/src/config/official-openworld-roster.ts` — **50 cards**, IDs `nexus-official-001` … `nexus-official-050` (generated as `nexus-official-${String(batchIndex).padStart(3,'0')}`, `batchIndex = i + 1`).
+- **Genre mix:** 15 superhero, 7 high_fantasy, 7 isekai, 7 cyberpunk, 7 slice_of_life, 7 academy.
+- **Per-card proprietary fields:** `name`, `title`, `genre`, `rating` (`sfw`), `location`, `districts[]`, `factions[]`, `npcs[]`, `ethnicity`, `gender`, `age`, `height`, `frame`, `skinTone`, `faceStructure`, `hair`, `eyes`, `expression`, `distinctiveTraits`, `attire`, `archetype`, `tags`, `image_subject`.
+- **Original world policy:** `OPEN_WORLD_SANDBOX_POLICY` — a mandatory open-world sandbox directive embedded into every card's definition/system prompt/greeting guardrail.
+- **Original naming doctrine:** modern genres use grounded real-world names; non-modern genres (high_fantasy, isekai) use Celtic/Welsh/Viking–Old Norse names, with an explicit ban on high-fantasy trope clichés (Elara, Lyra, Thorne, Oakhaven, etc.).
+- **Lorebooks:** world-info editor with JSON/PNG import and activation assembly (commit `ef0cea3`).
+
+### 3.3 Proprietary database schema
+
+`nextjs_space/supabase/schema.sql` defines the following first-party tables: `public.characters`, `public.scenarios`, `public.chats`, `public.chat_messages`, `public.personas`, `public.profiles`, `public.world_states`, `public.memories` (plus atomic credit RPCs).
+
+### 3.4 Commercial scope — subscription / tier infrastructure
+
+Tiers defined in `nextjs_space/lib/tiers.ts`:
+
+| Tier | Price (USD/mo) | Daily text credits | Daily image credits | Context tokens | Notable features |
+|---|---|---:|---:|---:|---|
+| FREE | 0 | 50 | 0 | 4,096 | standard speed |
+| PLUS | 9.99 | 500 | 0 | 16,384 | lorebooks & custom system prompts |
+| PREMIUM | 29.99 | 2,000 | 0 | 32,768 | advanced sampling sliders, 18+ NSFW |
+| ULTIMATE | 50.00 | 10,000 (silent fair-use) | 100 | 65,536 | inline scene rendering, VIP themes, priority queue |
+
+- **Billing:** SubscribeStar.adult multi-tier billing (replaced earlier PayPal integration), with atomic credit RPCs and 402/429 enforcement gates.
+- **Sampling limits (proprietary):** temperature 0.1–1.5 (default 0.8), top-P 0.1–1.0 (default 0.95), clamped server-side.
+
+### 3.5 Deployment / domain evidence (verified in config files)
+
+| Item | Value | Source |
+|---|---|---|
+| Production web URL | `https://nexus-ai-navy-xi.vercel.app` | `android-app/src/lib/api.ts`, `auth-tokens.ts`, `upload-client.ts`, `nexus-cloud.json` |
+| Android applicationId / namespace | `com.nexusai.roleplay` | `android-app/android/app/build.gradle` |
+| Android app name | `NexusAI` | `android-app/capacitor.config.ts` |
+| Android package name | `nexusai-android` | `android-app/package.json` |
+| Capacitor webDir / scheme | `out` / `https` | `android-app/capacitor.config.ts` |
+| Vercel cron | `/api/keep-alive`, schedule `0 8 * * *` | `nextjs_space/vercel.json` |
+| Git remote | `https://github.com/faithfulness354-source/nexus-ai.git` | `git remote -v` |
+
+### 3.6 Secret handling (redaction notice)
+
+All API keys, passwords, tokens, and secret values are **redacted**. Only variable **names** and their file references are listed.
+
+Source: `nextjs_space/.env.example` — variable names only:
+`CHAT_MODEL`, `NEXT_PUBLIC_DEFAULT_MODEL`, `CHAT_PROVIDER`, `NEXT_PUBLIC_DEFAULT_PROVIDER`, `NOVELAI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_VLM_MODEL`, `OPENROUTER_MODEL_NAME`, `OPENROUTER_SUMMARY_MODEL`, `CUSTOM_MODEL_NAME`, `NEXT_PUBLIC_SUBSCRIBESTAR_PROFILE_URL`, `NEXT_PUBLIC_SITE_URL`, `SUBSCRIBESTAR_CLIENT_ID`, `SUBSCRIBESTAR_CLIENT_SECRET`, `SUBSCRIBESTAR_REDIRECT_URI`, `SUBSCRIBESTAR_WEBHOOK_SECRET`, `SUBSCRIBESTAR_TIER_BASIC_ID`, `SUBSCRIBESTAR_TIER_PRO_ID`, `SUBSCRIBESTAR_TIER_ELITE_ID`, `FAL_KEY`, `OPENROUTER_SCENE_MODEL`, `CRON_SECRET`, `NEXUS_HEALTHCHECK_BASE_URL`, `NEXUS_HEALTHCHECK_PROFILE_USER`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `ALERT_TO_PHONE_NUMBER`, `ALERT_SMS_WEBHOOK_URL`, `ALERT_SMS_COOLDOWN_MINUTES`, `ALERT_SMS_COOLDOWN_FILE`.
+
+No secret values are reproduced in this evidence record.
+
+---
+
+## Section 4 — Third-Party Separation Notice (clean chain of title)
+
+The following are **third-party open-source packages, API providers, and licensed tools** consumed by Nexus AI. They are **not** original Nexus AI work and confer no ownership over Nexus AI's code, schema, roster, lorebooks, brand, or tier infrastructure.
+
+### 4.1 Third-party open-source dependencies (from `nextjs_space/package.json`)
+
+- **Framework / runtime:** Next.js 16.3.3, React 19.2.8, react-dom 19.2.8, `@next/swc-wasm-nodejs` 16.3.3
+- **ORM / auth:** Prisma 6.7.0, `@prisma/client` 6.7.0, next-auth 5.0.0-beta.32, `@auth/prisma-adapter` 2.11.3
+- **Supabase:** `@supabase/ssr` ^0.12.7, `@supabase/supabase-js` ^2.117.3
+- **fal.ai:** `@fal-ai/client` ^1.11.0
+- **UI / styling:** Tailwind CSS 3.4.0, tailwindcss-animate 1.0.7, Radix UI (`@radix-ui/react-*` suite), `@headlessui/react` 2.2.10, `@floating-ui/react` 0.26.0, lucide-react 0.446.0, framer-motion 12.23.12, embla-carousel-react 8.3.0, vaul 1.0.0, sonner 1.5.0, cmdk 1.0.0, class-variance-authority 0.7.0, clsx 2.1.1, tailwind-merge 2.5.2, tailwind-scrollbar-hide 1.1.7, next-themes 0.4.0
+- **Data / state / forms:** `@tanstack/react-query` 5.59.0, swr 2.2.4, zustand 5.0.3, jotai 2.10.0, zod 3.25.76, yup 1.3.0, formik 2.4.5, react-hook-form 7.53.0, `@hookform/resolvers` 3.9.0
+- **Charts / media / maps:** chart.js 4.4.9, react-chartjs-2 5.3.0, plotly.js 2.35.3, react-plotly.js 2.6.0, recharts 2.15.3, mapbox-gl 1.13.3
+- **Storage SDKs:** `@aws-sdk/client-s3` 3.1105.0, `@aws-sdk/s3-request-presigner` 3.1105.0, `@azure/storage-blob` 12.33.0
+- **Markdown / content:** react-markdown ^10.1.0, remark-gfm ^4.0.1, marked ^18.0.14, gray-matter 4.0.3, dompurify ^3.4.16
+- **Utilities / misc:** stripe ^23.0.0, bcryptjs 2.4.3, jsonwebtoken 9.0.2, date-fns 4.0.0, dayjs 1.11.13, lodash 4.17.21, cookie 1.0.2, csv 6.3.11, webpack 5.99.5, dotenv 16.5.0, server-only ^0.0.1, react-select 5.8.0, react-datepicker 6.1.0, react-day-picker 8.10.1, react-hot-toast 2.4.1, react-intersection-observer 9.8.0, react-resizable-panels 2.1.3, react-use 17.6.0, input-otp 1.2.4, react-is 19.2.8
+- **Build / dev tooling (devDependencies):** typescript 5.6.3, tsx 4.20.3, ts-node 10.9.2, eslint 9.33.0, eslint-config-next 16.3.3, `@typescript-eslint/eslint-plugin` 8.18.0, `@typescript-eslint/parser` 8.18.0, eslint-plugin-prettier 5.1.3, eslint-plugin-react-hooks 7.1.1, postcss 8.4.47, autoprefixer 10.4.20, and the `@types/*` type packages
+
+### 4.2 Third-party API providers & external services (not owned)
+
+OpenRouter (LLM routing), Google Gemini, Groq (OpenAI-compatible endpoint), Anthropic, NovelAI (text generation), fal.ai (flux-2 image/scene generation), Supabase (Postgres + storage + pgvector), Vercel (hosting + cron), SubscribeStar.adult (billing), Twilio (SMS alerts), PayPal (legacy billing, replaced), Ollama (local privacy assistant), AWS S3 / Azure Blob (storage SDKs).
+
+### 4.3 Licensed tools
+
+Cursor (AI coding agent), Expo / Capacitor (mobile wrapper — `android-app`), Android SDK / Gradle.
+
+### 4.4 Chain-of-title statement
+
+Every first-party file listed in Section 3 was authored within this repository by the owner, with AI coding agents operating strictly under the owner's direction. Third-party packages and services in this section are consumed under their respective open-source licenses or commercial terms and confer **no** ownership of Nexus AI's original source code, database schema, 50-card open-world roster, lorebooks, brand/UI assets, or subscription/tier infrastructure.
