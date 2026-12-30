@@ -260,12 +260,17 @@
   mix-blend-mode: screen;
   animation: profile-shimmer 7s linear infinite;
 }
-/* Authored inline styles in bios may set a fixed size or object-fit: cover. */
-img[data-fit-image] {
+/*
+ * Forced contain applies only inside preview and editor containers: the character
+ * editor (.card-form), marked preview containers, and rich-text content.
+ * Browse-grid cards ([data-grid-cover]) are excluded.
+ */
+:is(.card-form, [data-image-preview]) img[data-fit-image]:not([data-grid-cover] *) {
   clip-path: none !important;
   transform: none !important;
 }
-.rich-content img, .rp-image, img[data-fit-image] {
+/* Authored inline styles in bios may set a fixed size or object-fit: cover. */
+:is(.rich-content img, .rp-text .rp-image, :is(.card-form, [data-image-preview]) img[data-fit-image]):not([data-grid-cover] *) {
   object-fit: contain !important;
   object-position: center !important;
   max-width: 100% !important;

@@ -7,6 +7,7 @@ import { profileStats, profileBadges, findUserByUsername, pinIds } from '@/lib/p
 import { characterBrowseImpliesNsfw } from '@/lib/nsfw-notice';
 import { adultCardsEnabled, writeAccountNsfwEnabled } from '@/lib/nsfw-account';
 import { withVisualColumnRetry } from '@/lib/ensure-visual-columns';
+import { withGridCovers } from '@/lib/grid-cover-store';
 
 const MAX_PINS = FEATURED_CARD_MAX;
 
@@ -55,7 +56,7 @@ async function payload(viewer: Viewer) {
     bannerVideoUrl: extras.bannerVideoUrl,
     badges: applyBadgePrefs(profileBadges(user, stats), extras.badgePrefs),
     earnedBadges: profileBadges(user, stats),
-    characters: characters.flatMap((c) => {
+    characters: await withGridCovers(characters.flatMap((c) => {
       const flagged = c.nsfw === true || characterBrowseImpliesNsfw(c);
       if (!showNsfw && flagged) return [];
       return [{
@@ -65,7 +66,7 @@ async function payload(viewer: Viewer) {
         hiddenFromPublic: flagged && showNsfw,
         tags: String(c.tags ?? '').split(',').map((tag) => tag.trim()).filter(Boolean),
       }];
-    }),
+    })),
   };
 }
 

@@ -328,11 +328,14 @@ export type AvatarGateFailure =
 export async function gateAvatarImage(opts: {
   imageUrl?: string | null;
   wantsNsfw: boolean;
+  /** Receives the verdict so later work on the same image can reuse it. */
+  onVerdict?: (result: ImageModerationResult) => void;
 }): Promise<AvatarGateFailure | null> {
   const url = (opts.imageUrl ?? '').trim();
   if (!url) return null;
   const result = await moderatePersonaImage(url);
   if (result.unavailable) return null;
+  opts.onVerdict?.(result);
   if (result.isUnderageOrChildlike) return { kind: 'underage', result };
   if (!opts.wantsNsfw && result.hasVisualNudity) return { kind: 'sfw_nudity', result };
   return null;

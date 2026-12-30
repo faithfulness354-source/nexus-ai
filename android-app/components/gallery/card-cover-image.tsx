@@ -20,7 +20,8 @@ interface CardCoverImageProps {
   /**
    * Render only the image at its natural aspect ratio, with no frame or backdrop.
    * `className` then applies to the image itself and defaults to full width.
-   * Cap the width on the parent, because globals.css forces `max-width: 100%` on these images.
+   * Cap the width on the parent, because globals.css forces `max-width: 100%` on these images
+   * inside preview and editor containers (`.card-form`, `[data-image-preview]`).
    */
   natural?: boolean;
   loading?: 'lazy' | 'eager';
@@ -29,12 +30,12 @@ interface CardCoverImageProps {
 }
 
 /**
- * Two-layer auto-fit image used for every card, gallery, and avatar:
+ * Two-layer auto-fit image used for editors, galleries, and avatars (grid cards use GridCover):
  * - blurred / darkened backdrop fills any spare space in the frame
  * - foreground uses object-contain so the whole image stays visible at any aspect ratio
  * Only the backdrop layer clips, so no ancestor of the foreground image hides overflow.
  * `isolate` keeps both layers beneath badges and controls placed over the frame.
- * Cards and editors pass `natural` so the layout follows the image's own shape.
+ * Editors pass `natural` so the layout follows the image's own shape.
  */
 export function CardCoverImage({
   src,

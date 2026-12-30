@@ -11,7 +11,7 @@ import { uploadProfileAudio } from '@/lib/upload-client';
 import type { ProfileCharacter, PublicProfileData } from '@/components/profile/public-profile';
 import { CommentThread } from '@/components/comments/comment-thread';
 import { CardCoverImage } from '@/components/gallery/card-cover-image';
-import { mediaVersionUrl } from '@/lib/media-src';
+import { GridCover } from '@/components/gallery/grid-cover';
 
 const BADGE_STYLE: Record<ProfileBadge['id'], { icon: typeof Crown; cls: string }> = {
   ADMIN: { icon: Crown, cls: 'bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-amber-950' },
@@ -116,7 +116,7 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
           {picks.length > 0 && (
             <section>
               <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold"><Pin className="h-4 w-4" style={{ color: theme.accent }} /> Top 8 Picks</h2>
-              <div className="-mx-1 -mt-1 flex snap-x items-start gap-3 overflow-x-auto px-1 pt-1 pb-2">
+              <div className="-mx-1 -mt-1 flex snap-x gap-3 [&>*]:grid overflow-x-auto px-1 pt-1 pb-2">
                 {picks.map((item) => (
                   <div key={item.id} className="w-40 shrink-0 snap-start">
                     <MobileCard item={item} canEdit={canEditCard(item)} />
@@ -131,7 +131,7 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
             {creations.length === 0 ? (
               <p className="text-sm text-muted-foreground">No characters yet.</p>
             ) : (
-              <div className="grid grid-cols-2 items-start gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 {creations.map((item) => <MobileCard key={item.id} item={item} canEdit={canEditCard(item)} />)}
               </div>
             )}
@@ -167,25 +167,10 @@ export function MobileProfileView({ profile, pinned, creations, canEditCard, own
 }
 
 function MobileCard({ item, canEdit }: { item: ProfileCharacter; canEdit: boolean }) {
-  const [imageError, setImageError] = useState(false);
-  const raw = String(item.avatar || item.banner || '').trim();
-  const cover = !imageError && raw ? mediaVersionUrl(raw) : '';
   return (
     <article className="min-w-0 rounded-2xl bg-card ring-1 ring-white/10">
       <Link href={`/characters/${item.id}`} className="block">
-        <div className="relative rounded-t-2xl">
-          {cover ? (
-            <CardCoverImage
-              natural
-              src={cover}
-              alt={`${item.name} card image`}
-              imgKey={raw}
-              onError={() => setImageError(true)}
-            />
-          ) : (
-            <div className="aspect-square rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
-          )}
-        </div>
+        <GridCover id={item.id} name={item.name} avatar={item.avatar} banner={item.banner} gridCover={item.gridCover} brokenCovers={item.brokenCovers} />
         <p className="truncate px-2.5 pt-2 text-sm font-semibold">{item.name}</p>
         <p className="truncate px-2.5 pb-2 text-xs text-muted-foreground">{item.title || 'Open card'}</p>
       </Link>

@@ -6,7 +6,8 @@ import { ImportError, ImportResult, importFromUrl, parseCardBytes, storeAvatar }
 import { getViewer, unauthorized, can, canViewNsfw, nsfwLocked } from '@/lib/access';
 import { rateCharacterContent, sfwViolationResponse } from '@/lib/content-rating';
 import { moderateGenerationText, logModerationFlag, moderationBlockedResponse } from '@/lib/trust-safety';
-import { gateAvatarImage, avatarGateResponse } from '@/lib/vision/image-moderation';
+import { gateAvatarImage, avatarGateResponse, type ImageModerationResult } from '@/lib/vision/image-moderation';
+import { scheduleGridCover } from '@/lib/grid-cover-store';
 
 const MAX_UPLOAD = 15 * 1024 * 1024;
 
@@ -60,9 +61,11 @@ export async function POST(request: NextRequest) {
       return null;
     });
 
+    let verdict: ImageModerationResult | null = null;
     const imageBlock = await gateAvatarImage({
       imageUrl: avatar || card.avatarUrl,
       wantsNsfw: nsfwCard,
+      onVerdict: (v) => { verdict = v; },
     });
     if (imageBlock) {
       if (imageBlock.kind === 'underage') {
@@ -97,6 +100,7 @@ export async function POST(request: NextRequest) {
         moderated: false,
       },
     });
+    scheduleGridCover(character, verdict);
     return NextResponse.json(
       {
         ...character,

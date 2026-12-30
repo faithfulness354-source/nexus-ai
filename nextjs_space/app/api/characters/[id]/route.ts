@@ -12,7 +12,8 @@ import { canViewCharacter, parseVisibility } from '@/lib/card-visibility';
 import { deleteCharacterFromCloud, syncCharacterToCloud } from '@/lib/supabase/sync';
 import { cardFirstMessage, savedFirstMessage, savedStaticField } from '@/lib/opening';
 import { refreshCharacterVisual } from '@/lib/vision/vlm';
-import { gateAvatarImage, avatarGateResponse } from '@/lib/vision/image-moderation';
+import { gateAvatarImage, avatarGateResponse, type ImageModerationResult } from '@/lib/vision/image-moderation';
+import { scheduleGridCover } from '@/lib/grid-cover-store';
 import { withVisualColumnRetry } from '@/lib/ensure-visual-columns';
 
 function parseStoredTags(value: unknown): string[] {
@@ -97,6 +98,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       || body?.exampleDialogue !== undefined || body?.systemPrompt !== undefined || body?.creatorNotes !== undefined;
 
     let nsfwUpdate: boolean | undefined;
+    let verdict: ImageModerationResult | null = null;
+    const onVerdict = (v: ImageModerationResult) => { verdict = v; };
     if (touchesRating) {
       const existing = await prisma.character.findUnique({ where: { id } });
       if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -138,6 +141,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const imageBlock = await gateAvatarImage({
         imageUrl: avatarUrl,
         wantsNsfw: !!nsfwUpdate,
+        onVerdict,
       });
       if (imageBlock) {
         if (imageBlock.kind === 'underage') {
@@ -157,6 +161,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const imageBlock = await gateAvatarImage({
         imageUrl: body.avatar,
         wantsNsfw: existing.nsfw === true,
+        onVerdict,
       });
       if (imageBlock) {
         if (imageBlock.kind === 'underage') {
@@ -201,6 +206,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       },
     });
     if (body?.avatar !== undefined) void refreshCharacterVisual(character.id, character.avatar);
+    scheduleGridCover(character, verdict);
     revalidatePath(`/characters/${id}`);
     revalidatePath(`/characters/${id}/chat`);
     revalidatePath(`/characters/${id}/edit`);

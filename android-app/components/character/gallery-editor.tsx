@@ -58,7 +58,7 @@ export function GalleryEditor({ value, onChange, characterName, onUseAsAvatar }:
   }
 
   return (
-    <div className="space-y-3">
+    <div data-image-preview="" className="space-y-3">
       <div className="grid grid-cols-2 items-start sm:grid-cols-3 gap-3">
         {value.map((g, i) => (
           <div key={g.id} className="min-w-0 rounded-xl bg-background ring-1 ring-border">

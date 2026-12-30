@@ -34,7 +34,7 @@ export function ImageField({ value, onChange, shape = 'circle', label, className
   }
 
   return (
-    <div className={cn('relative group', value ? cn('w-fit shrink-0 self-start', shape === 'circle' ? 'max-w-40' : 'max-w-full') : shape === 'circle' ? 'h-24 w-24 shrink-0' : 'w-full aspect-[3/1]', className)}>
+    <div data-image-preview="" className={cn('relative group', value ? cn('w-fit shrink-0 self-start', shape === 'circle' ? 'max-w-40' : 'max-w-full') : shape === 'circle' ? 'h-24 w-24 shrink-0' : 'w-full aspect-[3/1]', className)}>
       <button
         type="button"
         aria-label={label}

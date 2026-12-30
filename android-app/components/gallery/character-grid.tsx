@@ -18,7 +18,7 @@ interface CharacterGridProps {
   emptyHint?: string;
 }
 
-const GRID = 'grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-start gap-3 sm:gap-4';
+const GRID = 'grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-stretch gap-3 sm:gap-4';
 
 export function CharacterGrid({ characters, loading, onTagClick, viewerId, isAdmin, emptyTitle, emptyHint }: CharacterGridProps) {
   const showNsfw = useNsfwView();
@@ -29,7 +29,7 @@ export function CharacterGrid({ characters, loading, onTagClick, viewerId, isAdm
       <div className={GRID}>
         {Array.from({ length: 10 }).map((_, i) => (
           <div key={i} className="rounded-2xl bg-card overflow-hidden">
-            <Skeleton className="aspect-square rounded-none" />
+            <Skeleton className="aspect-[2/3] rounded-none" />
             <div className="p-3 space-y-2">
               <Skeleton className="h-4 w-2/3" />
               <Skeleton className="h-3 w-full" />

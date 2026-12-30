@@ -12,7 +12,8 @@ import { rateCharacterContent, sfwViolationResponse } from '@/lib/content-rating
 import { ensureDefaultCards } from '@/lib/ensure-default-cards';
 import { adultCardsEnabled } from '@/lib/nsfw-account';
 import { refreshCharacterVisual } from '@/lib/vision/vlm';
-import { gateAvatarImage, avatarGateResponse } from '@/lib/vision/image-moderation';
+import { gateAvatarImage, avatarGateResponse, type ImageModerationResult } from '@/lib/vision/image-moderation';
+import { scheduleGridCover, withGridCovers } from '@/lib/grid-cover-store';
 import { withVisualColumnRetry } from '@/lib/ensure-visual-columns';
 import { moderateGenerationText, logModerationFlag, moderationBlockedResponse } from '@/lib/trust-safety';
 
@@ -221,7 +222,7 @@ export async function GET(request: NextRequest) {
     });
 
     // Always HTTP 200 + JSON array so Discover never shows "Catalog request failed (5xx)".
-    return NextResponse.json(payload, {
+    return NextResponse.json(await withGridCovers(payload), {
       status: 200,
       headers: catalogHeaders(payload.length, degraded, detail),
     });
@@ -263,7 +264,8 @@ export async function POST(request: NextRequest) {
     }
 
     // VLM image gate before any Prisma/Supabase write (multi-signal underage + SFW nudity).
-    const imageBlock = await gateAvatarImage({ imageUrl: body?.avatar, wantsNsfw: nsfwCard });
+    let verdict: ImageModerationResult | null = null;
+    const imageBlock = await gateAvatarImage({ imageUrl: body?.avatar, wantsNsfw: nsfwCard, onVerdict: (v) => { verdict = v; } });
     if (imageBlock) {
       if (imageBlock.kind === 'underage') {
         await logModerationFlag({
@@ -303,6 +305,7 @@ export async function POST(request: NextRequest) {
       },
     });
     void refreshCharacterVisual(character.id, character.avatar);
+    scheduleGridCover(character, verdict);
     try {
       await syncCharacterToCloud(character, viewer.user);
     } catch (error) {

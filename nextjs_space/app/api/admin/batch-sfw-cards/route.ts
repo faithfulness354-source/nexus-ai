@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getViewer, unauthorized, forbidden } from '@/lib/access';
 import { prisma } from '@/lib/db';
 import { syncCharacterToCloud } from '@/lib/supabase/sync';
+import { scheduleGridCover } from '@/lib/grid-cover-store';
 import { rateCharacterContent, sfwViolationResponse } from '@/lib/content-rating';
 import {
   SFW_BATCH_CARDS,
@@ -90,6 +91,7 @@ export async function POST(request: NextRequest) {
         update: data,
         create: { id: card.id, ...data },
       });
+      scheduleGridCover(saved);
 
       try {
         await syncCharacterToCloud(saved, viewer.user);

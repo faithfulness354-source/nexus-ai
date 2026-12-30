@@ -1,17 +1,17 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { Pencil, MessageSquare, BadgeCheck } from 'lucide-react';
 import { htmlToPlainText } from '@/lib/rich-text';
 import { visibilityBadgeClass, visibilityLabel } from '@/lib/card-visibility';
 import { CharacterAudioPlayer } from '@/components/character/CharacterAudioPlayer';
-import { mediaVersionUrl } from '@/lib/media-src';
+import type { GridCoverFields } from '@/lib/grid-cover';
 import { cn } from '@/lib/utils';
 import { BoxGlitchLayers } from '@/components/profile/box-glitch';
-import { CardCoverImage } from '@/components/gallery/card-cover-image';
+import { GridCover } from '@/components/gallery/grid-cover';
 
-interface CharacterCardProps {
+interface CharacterCardProps extends GridCoverFields {
   id: string;
   name: string;
   title?: string;
@@ -38,7 +38,7 @@ interface CharacterCardProps {
   /** Owner or admin view of a card visitors without NSFW access cannot see. */
   hiddenFromPublic?: boolean;
   coverBlur?: number;
-  /** @deprecated Focal overrides are unused — covers always auto-fit with contain. */
+  /** @deprecated Focal overrides are unused — grid covers are framed by the 2:3 cover pipeline. */
   coverFocus?: string;
   frameStyle?: CSSProperties;
   className?: string;
@@ -56,12 +56,8 @@ export function cardAudioTrack(item?: { audioUrl?: string | null; audio_url?: st
   return /^(https?:|\/)/i.test(song) ? song : '';
 }
 
-export function CharacterCard({ id, name, title, summary, scenario, creator, tags, avatar, banner, updatedAt, nsfw, chatCount = 0, canEdit = false, showVisibility = false, visibility, moderated, onTagClick, audioUrl, audio_url, themeSong, song_id, hiddenFromPublic = false, coverBlur = 0, frameStyle, className, glitch = false }: CharacterCardProps) {
-  const [imageError, setImageError] = useState(false);
-  const raw = String(avatar || banner || '').trim();
+export function CharacterCard({ id, name, title, summary, scenario, creator, tags, avatar, banner, gridCover, brokenCovers, updatedAt, nsfw, chatCount = 0, canEdit = false, showVisibility = false, visibility, moderated, onTagClick, audioUrl, audio_url, themeSong, song_id, hiddenFromPublic = false, coverBlur = 0, frameStyle, className, glitch = false }: CharacterCardProps) {
   const savedStamp = updatedAt instanceof Date ? updatedAt.toISOString() : updatedAt ? String(updatedAt) : '';
-  const version = savedStamp || raw;
-  const cover = !imageError && raw ? mediaVersionUrl(raw, version) : '';
   // Card preview is a short plain-text excerpt of the rich bio (HTML/Markdown stripped).
   const track = cardAudioTrack({ audioUrl, audio_url, themeSong, song_id });
   const blurb = htmlToPlainText(summary || scenario || '').replace(/[#*_`>]|!?\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
@@ -71,21 +67,7 @@ export function CharacterCard({ id, name, title, summary, scenario, creator, tag
       {glitch && <BoxGlitchLayers />}
       <Link href={`/characters/${id}`} className="absolute inset-0 z-10 touch-manipulation" aria-label={`View ${name}`} />
 
-      {/* The cover keeps its natural aspect ratio; only the empty placeholder is square. */}
-      <div className="relative w-full shrink-0 rounded-t-2xl">
-        {cover ? (
-          <CardCoverImage
-            natural
-            src={cover}
-            alt={`${name} card image`}
-            imgKey={`${raw}-${version}`}
-            blurPx={coverBlur}
-            onError={() => setImageError(true)}
-          />
-        ) : (
-          <div className="aspect-square rounded-[inherit] bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
-        )}
-        {!cover && <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-t from-card via-card/15 to-transparent" />}
+      <GridCover id={id} name={name} avatar={avatar} banner={banner} gridCover={gridCover} brokenCovers={brokenCovers} version={savedStamp} blurPx={coverBlur}>
         <span
           className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white"
           aria-label={`${chatCount} chats`}
@@ -117,7 +99,7 @@ export function CharacterCard({ id, name, title, summary, scenario, creator, tag
             <span>Edit</span>
           </Link>
         )}
-      </div>
+      </GridCover>
 
       {/* Body */}
       <div className="relative flex flex-1 flex-col px-3 pb-3 pt-3">

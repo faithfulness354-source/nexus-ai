@@ -16,6 +16,7 @@ import { adultCardsEnabled } from '@/lib/nsfw-account';
 import { AppHeader } from '@/components/layout/app-header';
 import { PublicProfile } from '@/components/profile/public-profile';
 import { ensureVisualColumns } from '@/lib/ensure-visual-columns';
+import { withGridCovers } from '@/lib/grid-cover-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -179,7 +180,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       includeNsfw: showNsfw,
     });
 
-    const creations = rows.flatMap((c) => {
+    const creations = await withGridCovers(rows.flatMap((c) => {
       try {
         const flagged = c.nsfw === true || characterBrowseImpliesNsfw(c);
         if (!showNsfw && flagged) return [];
@@ -205,7 +206,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         console.warn('[profile] skipped character row', c?.id, err instanceof Error ? err.message : err);
         return [];
       }
-    });
+    }));
 
     const pinned = pinIds(user.pinnedCharacterIds)
       .map((id) => creations.find((c) => c.id === id))

@@ -7,6 +7,7 @@ import { prisma } from '@/lib/db';
 import { getViewer, unauthorized, forbidden, canEditCharacter } from '@/lib/access';
 import { falConfigured, generateFalScene } from '@/lib/fal/client';
 import { persistSceneRender } from '@/lib/fal/storage';
+import { scheduleGridCover } from '@/lib/grid-cover-store';
 import { SCENE_STYLE_ANCHOR, sanitizeVisualSource } from '@/lib/fal/scene-prompt';
 import {
   assertNsfwAccess,
@@ -83,8 +84,9 @@ export async function POST(request: NextRequest) {
     const updated = await prisma.character.update({
       where: { id: characterId },
       data: { avatar: stored.url },
-      select: { id: true, avatar: true },
+      select: { id: true, avatar: true, banner: true, nsfw: true, moderated: true },
     });
+    scheduleGridCover(updated);
     return NextResponse.json({
       url: updated.avatar,
       characterId: updated.id,

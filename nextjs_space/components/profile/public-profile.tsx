@@ -20,6 +20,7 @@ export interface ProfileCharacter {
   avatar: string | null; banner?: string | null; nsfw: boolean; chatCount?: number; ownerId?: string | null;
   audioUrl?: string | null; visibility?: string | null; moderated?: boolean | null;
   hiddenFromPublic?: boolean;
+  gridCover?: string | null; brokenCovers?: string[];
 }
 
 export interface PublicProfileData {
@@ -360,7 +361,7 @@ function Section({ title, icon: Icon, accent, compact, layout, children }: { tit
   return (
     <section className="mt-8 px-4 py-4 sm:mx-8 sm:px-4">
       <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold"><Icon className="h-4 w-4" style={{ color: accent }} />{title}</h2>
-      <div className={layout === 'row' ? '-mx-1 -mt-2 flex items-start gap-3 overflow-x-auto px-1 pt-2 pb-2' : cn('grid items-start gap-4 grid-cols-2', !compact && 'md:grid-cols-3 lg:grid-cols-4')}>{children}</div>
+      <div className={layout === 'row' ? '-mx-1 -mt-2 flex gap-3 overflow-x-auto px-1 pt-2 pb-2' : cn('grid gap-4 grid-cols-2', !compact && 'md:grid-cols-3 lg:grid-cols-4')}>{children}</div>
     </section>
   );
 }

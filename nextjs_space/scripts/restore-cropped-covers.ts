@@ -27,6 +27,7 @@ import {
   centerRegion, imagesInText, isCropOf, looksLegacyCropped, meanDiff,
   parseStoredImageName, pickCandidate, sameStem, untransformedUrl, visibleShare, type Candidate,
 } from '../lib/cover-restore';
+import { GRID_COVER_FOLDER } from '../lib/grid-cover';
 
 loadEnv({ path: path.join(process.cwd(), '.env') });
 loadEnv({ path: path.join(process.cwd(), '.env.local'), override: true });
@@ -206,6 +207,7 @@ async function main() {
       if (error) throw new Error(error.message);
       for (const f of data ?? []) {
         const key = prefix ? `${prefix}/${f.name}` : f.name;
+        if (key === GRID_COVER_FOLDER) continue; // generated 2:3 grid copies
         if (!f.id) out.push(...await listFolder(key));
         else if (IMAGE_EXT.test(f.name)) out.push(bucket.getPublicUrl(key).data.publicUrl);
       }
