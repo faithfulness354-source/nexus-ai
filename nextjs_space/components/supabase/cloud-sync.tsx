@@ -106,8 +106,10 @@ export function CloudSync() {
       });
       const userId = data.session?.user.id;
       if (!userId || cancel) return;
-      void fetch('/api/supabase/pull');
-      connect();
+      if (body.inboundSync === true) {
+        void fetch('/api/supabase/pull');
+        connect();
+      }
 
       let draft: Record<string, unknown> | null = null;
       try {

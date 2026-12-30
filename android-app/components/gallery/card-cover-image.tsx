@@ -52,12 +52,17 @@ export function CardCoverImage({
   const imgRef = useRef<HTMLImageElement>(null);
   const [loadedSrc, setLoadedSrc] = useState('');
   const [failedSrc, setFailedSrc] = useState('');
+  const onErrorRef = useRef(onError);
+  useEffect(() => { onErrorRef.current = onError; });
 
-  // An image served from cache can finish before hydration attaches onLoad.
+  // An image can finish, or fail, before hydration attaches the handlers.
   useEffect(() => {
     const img = imgRef.current;
     if (img?.complete && img.naturalWidth > 0) setLoadedSrc(src);
     else if (img?.complete && natural) setFailedSrc(src);
+    else if (img?.complete && onErrorRef.current) {
+      img.decode().catch(() => { if (imgRef.current === img) onErrorRef.current?.(); });
+    }
   }, [src, imgKey, natural]);
 
   if (natural) {

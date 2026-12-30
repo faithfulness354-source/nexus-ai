@@ -7,6 +7,13 @@ import { ensureVisualColumns } from '@/lib/ensure-visual-columns';
 type Owner = { id: string; email: string };
 type Row = Record<string, unknown>;
 
+/**
+ * The app database is the source of truth and the public tables are a one-way mirror.
+ * Copying rows back would restore deleted chats and messages, and would skip the
+ * moderation checks that the save routes run. Keep this off until those are handled.
+ */
+export const INBOUND_SYNC_ENABLED: boolean = false;
+
 const pulledAt = new Map<string, number>();
 const PULL_GAP_MS = 60 * 1000;
 
@@ -33,6 +40,7 @@ async function owns(owner: Owner, record: Row): Promise<boolean> {
 }
 
 export async function applyRemoteRecord(owner: Owner, table: string, record: Row): Promise<void> {
+  if (!INBOUND_SYNC_ENABLED) return;
   const localId = text(record.local_id);
   if (!localId || localId.startsWith('draft:') || !(await owns(owner, record))) return;
   if (table === 'characters' || table === 'personas') await ensureVisualColumns();
@@ -224,6 +232,7 @@ const LIBRARY_GAP_MS = 10 * 1000;
 
 /** Copies this account's cloud characters and personas before a library list is returned. */
 export async function pullCloudLibrary(owner: Owner, options?: { force?: boolean }): Promise<void> {
+  if (!INBOUND_SYNC_ENABLED) return;
   const last = libraryPulledAt.get(owner.id) ?? 0;
   if (!options?.force && Date.now() - last < LIBRARY_GAP_MS) return;
   libraryPulledAt.set(owner.id, Date.now());
@@ -248,6 +257,7 @@ export async function pullCloudLibrary(owner: Owner, options?: { force?: boolean
 
 /** Drops a local card or persona after the owning cloud row is deleted. */
 export async function removeRemoteRecord(owner: Owner, table: string, record: Row): Promise<void> {
+  if (!INBOUND_SYNC_ENABLED) return;
   const localId = text(record.local_id);
   if (!localId || localId.startsWith('draft:') || !(await owns(owner, record))) return;
   if (table === 'characters') {
@@ -265,6 +275,7 @@ export async function removeRemoteRecord(owner: Owner, table: string, record: Ro
 
 /** Reads this account's cloud rows once a minute and writes the newer copies locally. */
 export async function pullCloudAccount(owner: Owner): Promise<void> {
+  if (!INBOUND_SYNC_ENABLED) return;
   const last = pulledAt.get(owner.id) ?? 0;
   if (Date.now() - last < PULL_GAP_MS) return;
   pulledAt.set(owner.id, Date.now());

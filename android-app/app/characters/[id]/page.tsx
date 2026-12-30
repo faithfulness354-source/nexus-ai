@@ -8,8 +8,7 @@ import { AppHeader } from '@/components/layout/app-header';
 import { RichContent } from '@/components/editor/rich-content';
 import { CommentThread } from '@/components/comments/comment-thread';
 import { withVisualColumnRetry } from '@/lib/ensure-visual-columns';
-import { CardCoverImage } from '@/components/gallery/card-cover-image';
-import { mediaVersionUrl } from '@/lib/media-src';
+import { DetailCover } from '@/components/gallery/detail-cover';
 import { CharacterActionBar } from '@/components/character/character-action-bar';
 
 export const dynamic = 'force-dynamic';
@@ -36,27 +35,18 @@ export default async function CharacterDetailPage({ params }: { params: Promise<
   if ((character.nsfw || characterBrowseImpliesNsfw(character)) && !(await adultCardsEnabled(viewer).catch(() => false))) notFound();
   const canEdit = !!viewer && canEditCharacter(viewer, character);
   const tags = String(character.tags ?? '').split(',').map((tag) => tag.trim()).filter(Boolean);
-  const rawCover = String(character.banner || character.avatar || '').trim();
-  const cover = rawCover
-    ? mediaVersionUrl(rawCover, character.updatedAt?.toISOString?.() ?? character.updatedAt)
-    : '';
-
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
       <main className="mx-auto w-full max-w-3xl px-4 py-6">
         <article className="rounded-2xl bg-card ring-1 ring-white/10">
-          {cover ? (
-            <CardCoverImage
-              src={cover}
-              alt={`${character.name} cover`}
-              loading="eager"
-              className="min-h-40 w-full rounded-t-2xl"
-              naturalClassName="max-h-[75vh]"
-            />
-          ) : (
-            <div className="mx-auto aspect-square w-full max-w-xl rounded-t-2xl bg-gradient-to-br from-violet-900/60 via-slate-900 to-fuchsia-900/40" />
-          )}
+          <DetailCover
+            id={character.id}
+            name={character.name}
+            avatar={character.avatar}
+            banner={character.banner}
+            version={character.updatedAt?.toISOString?.() ?? String(character.updatedAt ?? '')}
+          />
           <div className="space-y-3 break-words p-5 pb-6">
             <h1 className="font-display text-3xl font-bold">{character.name}</h1>
             {character.title?.trim() && <p className="text-sm italic text-muted-foreground">{character.title}</p>}

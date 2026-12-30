@@ -17,7 +17,7 @@ interface GridCoverProps extends GridCoverFields {
 }
 
 /** Stand-in artwork for cards with no usable cover. */
-function CoverPlaceholder({ id, name }: { id: string; name: string }) {
+export function CoverPlaceholder({ id, name }: { id: string; name: string }) {
   const hue = coverHue(id || name);
   return (
     <div

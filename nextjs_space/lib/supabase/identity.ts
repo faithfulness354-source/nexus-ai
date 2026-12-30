@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, randomBytes } from 'crypto';
 import { prisma } from '@/lib/db';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { supabaseAuthAdmin, supabaseSignInClient } from '@/lib/supabase/admin';
 
 /** Marks sessions minted here so they can never stand in for an emailed recovery link. */
 export const MINTED_SESSION_PREFIX = 'sbminted:';
@@ -25,16 +25,23 @@ export function cloudUserId(localUserId: string): string {
   return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20, 32)}`;
 }
 
+const knownUsers = new Map<string, string>();
+
 export async function ensureCloudUser(email: string, localUserId: string): Promise<string | null> {
-  const admin = supabaseAdmin();
+  const admin = supabaseAuthAdmin();
   const address = email.trim().toLowerCase();
   if (!admin || !address || !localUserId) return null;
   const id = cloudUserId(localUserId);
+  const known = knownUsers.get(id);
+  if (known) return known;
   const existing = await admin.auth.admin.getUserById(id);
-  if (existing.error) {
+  if (existing.error && existing.error.status !== 404) {
     console.error('[supabase] getUserById failed', { status: existing.error.status, message: existing.error.message });
   }
-  if (existing.data.user) return existing.data.user.id;
+  if (existing.data.user) {
+    knownUsers.set(id, existing.data.user.id);
+    return existing.data.user.id;
+  }
   const created = await admin.auth.admin.createUser({
     id,
     email: address,
@@ -54,16 +61,27 @@ export async function ensureCloudUser(email: string, localUserId: string): Promi
 }
 
 export async function mintCloudSession(email: string, localUserId: string): Promise<{ access_token: string; refresh_token: string } | null> {
-  const admin = supabaseAdmin();
+  const admin = supabaseAuthAdmin();
+  const signIn = supabaseSignInClient();
+  if (!admin || !signIn) return null;
   const userId = await ensureCloudUser(email, localUserId);
-  if (!admin || !userId) return null;
+  if (!userId) return null;
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: email.trim().toLowerCase() });
   if (link.error) {
     console.error('[supabase] session link failed', { status: link.error.status, message: link.error.message });
   }
   const tokenHash = link.data?.properties?.hashed_token;
-  if (!tokenHash) return null;
-  const verified = await admin.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+  if (!tokenHash) {
+    knownUsers.delete(cloudUserId(localUserId));
+    return null;
+  }
+  // The address must still belong to the account resolved above.
+  if (link.data?.user?.id !== userId) {
+    knownUsers.delete(cloudUserId(localUserId));
+    console.error('[supabase] session link resolved to a different user');
+    return null;
+  }
+  const verified = await signIn.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
   if (verified.error) {
     console.error('[supabase] verifyOtp failed', { status: verified.error.status, message: verified.error.message });
   }
