@@ -21,6 +21,7 @@ logs/
 **/data/watchdog-baseline.json
 **/data/watchdog-heal-log.jsonl
 **/data/official-seed-progress.json
+**/data/cover-restore-backup.jsonl
 watchdog-escalation.md
 .nextjs_space/.env.vercel.pull
 nextjs_space/.env.vercel.pull

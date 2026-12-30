@@ -205,6 +205,12 @@ function normalizeModeration(parsed: Record<string, unknown>): ImageModerationRe
   };
 }
 
+/** Reads a moderator reply. Maintenance scripts use this when they reach the same model another way. */
+export function parseModerationReply(raw: string): ImageModerationResult {
+  const parsed = parseJsonObject(raw);
+  return parsed ? normalizeModeration(parsed) : EMPTY;
+}
+
 /** Run OpenRouter VLM moderation on a portrait / card image URL. */
 export async function moderatePersonaImage(imageUrl: string): Promise<ImageModerationResult> {
   try {
